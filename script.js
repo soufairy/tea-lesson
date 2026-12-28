@@ -1,46 +1,31 @@
-// 接続先（公開してよい値。secretの鍵は絶対に書かない）
-const SUPABASE_URL = "https://rvrlmehifqgyafqtsduq.supabase.co";
-const SUPABASE_KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
+// すべて架空の仮データ
+const lessons = [
+  { date: "2027-01-12", theme: "冬の紅茶（仮）", capacity: 6, booked: 2 },
+  { date: "2027-02-09", theme: "冬の紅茶（仮）", capacity: 6, booked: 6 },
+  { date: "2027-02-20", theme: "冬の紅茶（仮）", capacity: 6, booked: 4 },
+  { date: "2027-03-09", theme: "春のお茶会（仮）", capacity: 6, booked: 0 },
+  { date: "2027-03-23", theme: "春のお茶会（仮）", capacity: 6, booked: 5 },
+  { date: "2027-05-11", theme: "ハーブの会（仮）", capacity: 6, booked: 1 },
+  { date: "2027-06-15", theme: "初夏のお茶会（仮）", capacity: 6, booked: 3 },
+  // 末尾に前の日付を置いて、並べ替えを確かめる
+  { date: "2027-01-26", theme: "冬の紅茶（仮）", capacity: 6, booked: 1 },
+].map(l => ({ ...l, start: "10:00", end: "12:00", fee: 5000 }));
 
 const list = document.getElementById("list");
 
-// v0.3：データベースから日付順で受け取って表示する
-async function showLessons() {
-  list.textContent = "読み込み中…";
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/lessons?select=*&order=date`, {
-      headers: { apikey: SUPABASE_KEY },
-    });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-    const lessons = await res.json();
-    list.textContent = lessons.length ? "" : "予定はまだありません";
+// 日付順に並べ替える
+lessons.sort((a, b) => a.date.localeCompare(b.date));
 
-    for (const lesson of lessons) {
-      const item = document.createElement("li");
+for (const lesson of lessons) {
+  const item = document.createElement("li");
 
-      const date = document.createElement("strong");
-      date.textContent = lesson.date;
+  const date = document.createElement("strong");
+  date.textContent = lesson.date;
 
-      const detail = document.createElement("span");
-      detail.textContent =
-        `${lesson.theme}　${lesson.start}〜${lesson.end}　${lesson.fee.toLocaleString()}円`;
+  const detail = document.createElement("span");
+  detail.textContent =
+    `${lesson.theme}　${lesson.start}〜${lesson.end}　${lesson.fee.toLocaleString()}円`;
 
-      // v0.2：残席は保存せず、毎回計算する
-      const left = lesson.capacity - lesson.booked;
-      const seats = document.createElement("div");
-      if (left <= 0) {
-        seats.textContent = "🈵 満席";
-      } else {
-        seats.textContent = `残席${left}名`;
-      }
-
-      item.append(date, detail, seats);
-      list.append(item);
-    }
-  } catch (error) {
-    console.error(error);
-    list.textContent = "日程を読み込めませんでした";
-  }
+  item.append(date, detail);
+  list.append(item);
 }
-
-showLessons();
