@@ -971,3 +971,15 @@ body.admin .theme-menu { margin-top: 16px; }
 .customer-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .next-badge { padding: 1px 10px; border-radius: 999px; background: var(--sky); color: var(--cobalt); font-size: 0.75rem; font-weight: 700; }
 .customer-row::after { content: none; }
+
+/* v0.18.1：テーマ一覧で空きが分かるように */
+nav .card-text > span:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.state { padding: 1px 10px; border-radius: 999px; font-family: var(--gothic); font-size: 0.75rem; font-weight: 700; letter-spacing: 0; }
+.state.open { background: #e8f1ea; color: #4f7357; }
+.state.few { background: var(--amber-soft); color: var(--amber); }
+.state.full { background: #f1ecee; color: var(--stone); }
+nav .mini { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.mini-day { padding: 0 8px; border: 1px solid #dfe9e1; border-radius: 999px; color: #4f7357; font-size: 0.75rem; line-height: 1.7; }
+.mini-day.few { border-color: #f1d3db; color: var(--amber); font-weight: 700; }
+.mini-day.full { border-color: var(--line); background: #f6f2f4; color: #a79da2; }
+.mini-more { color: var(--stone); font-size: 0.75rem; line-height: 1.7; }

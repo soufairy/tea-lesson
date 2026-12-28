@@ -48,14 +48,28 @@ function showPage() {
     text.className = "card-text";
     const label = document.createElement("span");
     label.textContent = name(item);
-    const days = [...item.querySelectorAll(".dates > li")].map((row) => {
+    // v0.18.1：候補日ごとに「残席◯／満席」を小さな札で。カードの右上に受付の状況
+    const rows = [...item.querySelectorAll(".dates > li")].map((row) => {
       const m = row.querySelector(".day")?.textContent.match(/(\d+)月(\d+)日（(.)）/);
-      const full = row.querySelector(".seats.full");
-      return m ? `${m[1]}/${m[2]}(${m[3]})${full ? " 満席" : ""}` : "";
+      const seats = row.querySelector(".seats");
+      const left = Number(seats?.textContent.match(/\d+/)?.[0] ?? 0);
+      const full = !!seats?.classList.contains("full");
+      return m ? { day: `${m[1]}/${m[2]}(${m[3]})`, full, left } : null;
     }).filter(Boolean);
-    const mini = document.createElement("small");
+    const mini = document.createElement("span");
     mini.className = "mini";
-    mini.textContent = days.length > 4 ? `${days.slice(0, 4).join("・")} ほか` : days.join("・");
+    for (const row of rows.slice(0, 4)) {
+      const chip = document.createElement("span");
+      chip.className = row.full ? "mini-day full" : row.left <= 2 ? "mini-day few" : "mini-day";
+      chip.textContent = row.full ? `${row.day} 満席` : `${row.day} 残${row.left}`;
+      mini.append(chip);
+    }
+    if (rows.length > 4) mini.append(Object.assign(document.createElement("span"), { className: "mini-more", textContent: `ほか${rows.length - 4}日` }));
+    const open = rows.some((row) => !row.full);
+    const state = document.createElement("span");
+    state.className = !open ? "state full" : rows.some((row) => !row.full && row.left <= 2) ? "state few" : "state open";
+    state.textContent = !open ? "満席" : state.className.includes("few") ? "残りわずか" : "受付中";
+    label.append(state);
     text.append(label, mini);
     card.append(text);
     return card;
