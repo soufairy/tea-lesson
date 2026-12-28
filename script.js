@@ -1301,6 +1301,7 @@ function lastMonth() {
 
 const TODO_GROUPS = {
   request: { title: "参加希望", level: 0 },
+  cancel: { title: "キャンセルの連絡", level: 0 },
   notify: { title: "確定の連絡", level: 0 },
   prep: { title: "もうすぐのレッスン", level: 1 },
   hidden: { title: "非表示のままの予定", level: 1 },
@@ -1336,7 +1337,18 @@ async function showTodo(coming) {
     const res = await api("/rest/v1/reservations?select=*");
     if (res.ok) {
       const count = new Set((await res.json()).map((row) => row.request_id ?? row.id)).size;
-      if (count) tasks.push({ group: "request", text: `${count}件の参加希望`, sub: "確定か見送りを選んで、LINEで返事をしましょう", href: "#" });
+      if (count) tasks.push({ group: "request", text: `${count}件の参加希望`, sub: "確定か見送りを選んで、LINEで返事をしましょう", href: "#requests" });
+    }
+  } catch (error) {
+    console.error(error);
+  }
+
+  // 1b. キャンセルの連絡（v0.22）
+  try {
+    const res = await api("/rest/v1/cancel_requests?select=id");
+    if (res.ok) {
+      const count = (await res.json()).length;
+      if (count) tasks.push({ group: "cancel", text: `${count}件のキャンセルの連絡`, sub: "確かめてキャンセルにし、LINEで受付のお知らせをしましょう", href: "#requests" });
     }
   } catch (error) {
     console.error(error);

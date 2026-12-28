@@ -87,6 +87,10 @@ function themeCard(theme, dates) {
   const join = el(open ? "a" : "p", open ? "apply" : "apply closed", open ? "このレッスンに参加を希望する" : "すべての日程が満席です");
   if (open) join.href = `reserve.html?theme=${encodeURIComponent(theme)}`;
   item.append(join);
+  // v0.22：キャンセルのご連絡（2週間前まで。それ以降はLINEで直接）
+  const cancel = el("a", "cancel-link", "キャンセルのご連絡はこちら");
+  cancel.href = `cancel.html?theme=${encodeURIComponent(theme)}`;
+  item.append(cancel);
   return item;
 }
 

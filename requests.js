@@ -23,12 +23,16 @@ async function act(path, options, doneText) {
 async function showRequests() {
   const mine = ++round;
   if (!accessToken) { requests.hidden = true; requests.replaceChildren(); return; }
-  const [res, peopleRes] = await Promise.all([
+  const [res, peopleRes, cancelRes] = await Promise.all([
     api("/rest/v1/reservations?select=*&order=created_at"),
-    api("/rest/v1/participants?select=lesson_id,name,customer_id,status"),
+    api("/rest/v1/participants?select=id,lesson_id,name,customer_id,status,customers(name)"),
+    api("/rest/v1/cancel_requests?select=*&order=created_at"), // v0.22
   ]);
   const rows = res.ok ? await res.json() : null;
-  const people = peopleRes.ok ? await peopleRes.json() : [];
+  const people = peopleRes.ok
+    ? (await peopleRes.json()).map(({ customers, ...p }) => ({ ...p, name: customers?.name ?? p.name }))
+    : [];
+  const cancels = cancelRes.ok ? await cancelRes.json() : [];
   if (mine !== round || !accessToken) return;
 
   // 同じ人が一度に送った日をまとめる（v0.16より前の希望は1件ずつ）
@@ -41,7 +45,7 @@ async function showRequests() {
 
   const title = el("h2", "", rows ? `参加希望 ${groups.size}件` : "参加希望を読み込めません（reserve.sql を確認）");
   requests.replaceChildren(title);
-  if (typeof setBadge === "function") setBadge("requests", groups.size); // v0.18：下のタブの件数
+  if (typeof setBadge === "function") setBadge("requests", groups.size + cancels.length); // 下のタブの件数（参加希望＋キャンセル）
   if (rows && !groups.size) requests.append(el("p", "hint", "新しい参加希望はありません"));
 
   for (const items of groups.values()) {
@@ -120,6 +124,60 @@ async function showRequests() {
     card.append(skip);
     requests.append(card);
   }
+  showCancels(cancels, people);
   requests.hidden = false;
+}
+
+// v0.22：キャンセルの連絡。同じお名前の参加者を探して、確認したらキャンセルにする
+function showCancels(cancels, people) {
+  if (!cancels.length) return;
+  requests.append(el("h2", "cancel-title", `キャンセルの連絡 ${cancels.length}件`));
+  for (const row of cancels) {
+    const lesson = lessonsNow.find((l) => l.id === row.lesson_id);
+    const card = el("article", "request cancel");
+    const head = el("div", "request-head");
+    const who = el("span", "request-who");
+    who.append(el("strong", "", `${row.name} さん`));
+    if (row.line_name && row.line_name !== row.name) who.append(el("small", "line-name", `LINE：${row.line_name}`));
+    head.append(who);
+    const when = new Date(row.created_at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+    head.append(el("small", "", `${when} 受付`));
+    card.append(head);
+    const what = el("p", "request-what");
+    what.append(el("strong", "", lesson ? dayLabel(lesson.date) : "削除された予定"), el("small", "", lesson?.theme ?? ""));
+    card.append(what);
+    if (row.note) card.append(el("p", "request-note", `ひとこと：${row.note}`));
+
+    // 同じお名前（空白は無視）の参加者。いなければ、その日の参加者から選べるようにする
+    const inLesson = people.filter((p) => p.lesson_id === row.lesson_id && p.status === "confirmed");
+    const same = inLesson.filter((p) => sameName(p.name, row.name));
+    const choices = same.length ? same : inLesson;
+    if (!same.length) {
+      card.append(el("p", "warn-text", inLesson.length
+        ? "同じお名前の参加者が見つかりません。LINEで確かめてから、下から選んでください"
+        : "この日に確定している参加者がいません"));
+    }
+    const list = el("div", "cancel-choices");
+    for (const person of choices) {
+      const ok = el("button", "", `${person.name} さんをキャンセルにする`);
+      ok.type = "button";
+      ok.addEventListener("click", () => {
+        if (!confirm(`${person.name} さんを ${lesson ? dayLabel(lesson.date) : ""} のキャンセルにしますか？\n席が1つ空きます。`)) return;
+        ok.disabled = true;
+        act("rpc/approve_cancel", { method: "POST", body: JSON.stringify({ rid: row.id, pid: person.id }) },
+          `${person.name} さんをキャンセルにしました。LINEで受付のお知らせをしてください`);
+      });
+      list.append(ok);
+    }
+    card.append(list);
+    const skip = el("button", "skip", "見送り（キャンセルにしない）");
+    skip.type = "button";
+    skip.addEventListener("click", () => {
+      if (!confirm(`${row.name} さんのキャンセルの連絡を見送りにしますか？（元に戻せません）`)) return;
+      act(`cancel_requests?id=eq.${row.id}`, { method: "DELETE" }, "見送りにしました。LINEでお返事をしてください");
+    });
+    card.append(skip);
+    requests.append(card);
+  }
 }
 new MutationObserver(showRequests).observe(document.getElementById("list"), { childList: true });

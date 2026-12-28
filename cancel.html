@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キャンセルのご連絡｜Mallow Garden</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css?v=0.22">
+</head>
+<body class="public">
+<header class="site-header">
+  <a class="brand" href="./">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
+</header>
+<header class="top"><h1>キャンセルのご連絡</h1><p id="theme-name" class="theme-name" hidden></p><p>キャンセル料はかかりません。<br>このページからは、開催日の<strong>2週間前まで</strong>受け付けます。</p></header>
+<p class="notice-box">開催日まで2週間を切ったレッスンのキャンセルは、お手数ですが<strong>LINEで直接</strong>ご連絡ください。</p>
+<form id="cancel" class="sheet" novalidate>
+  <fieldset class="choices">
+    <legend>キャンセルするレッスン</legend>
+    <div id="dates"><p class="hint">読み込み中…</p></div>
+    <p class="field-error" id="dates-error" aria-live="polite"></p>
+  </fieldset>
+  <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="お申し込みのときのお名前" aria-describedby="name-error"></label></p>
+  <p class="field-error" id="name-error" aria-live="polite"></p>
+  <p><label><span>LINEの表示名<span class="optional">お名前と違う場合</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+  <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="ご都合が合わなくなったため、など"></label></p>
+  <p class="hint">お名前・LINEの表示名・ひとことは、キャンセルの受付だけに使います。</p>
+  <button id="next">入力内容を確認する</button>
+</form>
+
+<!-- 送信前の確認 -->
+<section id="confirm" class="sheet" hidden>
+  <h2 class="sheet-title">この内容で送りますか？</h2>
+  <dl class="summary" id="summary"></dl>
+  <p class="hint">送信したあと、キャンセルの受付が済んだらLINEでお知らせします。</p>
+  <div class="dialog-actions">
+    <button id="back" type="button">戻って直す</button>
+    <button id="send" type="button">送信する</button>
+  </div>
+</section>
+
+<p id="result" role="status"></p>
+<p class="links"><a href="./">← 日程のページへ</a></p>
+<footer class="site-footer">
+  <p class="footer-brand">Mallow Garden</p>
+  <p>横浜山手 Tea &amp; Flower Salon</p>
+  <div class="sns">
+    <a class="sns-link" href="https://www.instagram.com/mallow.garden.tea/" target="_blank" rel="noopener" aria-label="Instagram（新しいタブで開きます）">
+      <img src="images/instagram.png" alt="" width="44" height="44">
+      <span>Instagram</span>
+    </a>
+    <a class="sns-link" href="https://line.me/R/ti/p/@zgr4486z" target="_blank" rel="noopener" aria-label="LINE（新しいタブで開きます）">
+      <img src="images/line.png" alt="" width="44" height="44">
+      <span>LINE</span>
+    </a>
+  </div>
+</footer>
+<script>
+const URL_BASE = "https://rvrlmehifqgyafqtsduq.supabase.co/rest/v1/";
+const KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
+const $ = (id) => document.getElementById(id);
+const theme = new URLSearchParams(location.search).get("theme");
+if (theme) {
+  $("theme-name").textContent = theme;
+  $("theme-name").hidden = false;
+}
+const dayLabel = (text) => {
+  const [y, m, d] = text.split("-").map(Number);
+  return `${m}月${d}日（${"日月火水木金土"[new Date(y, m - 1, d).getDay()]}）`;
+};
+// 今日から2週間後の日付。これより前の日程は、ページからは受け付けない（データベースでも同じ決まり）
+function limitDate() {
+  const d = new Date();
+  d.setDate(d.getDate() + 14);
+  return d.toLocaleDateString("sv-SE");
+}
+let lessons = [];
+const picked = () => lessons.find((l) => String(l.id) === document.querySelector('#dates input:checked')?.value);
+
+async function load() {
+  try {
+    const today = new Date().toLocaleDateString("sv-SE");
+    const res = await fetch(`${URL_BASE}lessons?select=id,date,themes(name)&date=gte.${today}&order=date`, { headers: { apikey: KEY } });
+    if (!res.ok) throw new Error(res.status);
+    lessons = (await res.json()).map((l) => ({ ...l, theme: l.themes?.name ?? "" })).filter((l) => !theme || l.theme === theme);
+    const limit = limitDate();
+    const rows = lessons.map((l) => {
+      const late = l.date < limit;
+      const label = document.createElement("label");
+      label.className = "check date-choice" + (late ? " full" : "");
+      const box = document.createElement("input");
+      box.type = "radio";
+      box.name = "lesson";
+      box.value = l.id;
+      box.disabled = late;
+      box.addEventListener("change", () => ($("dates-error").textContent = ""));
+      const text = document.createElement("span");
+      text.textContent = `${dayLabel(l.date)}${theme ? "" : "　" + l.theme}`;
+      const small = document.createElement("small");
+      small.textContent = late ? "LINEでご連絡ください" : "";
+      label.append(box, text, small);
+      return label;
+    });
+    $("dates").replaceChildren(...rows);
+    if (!lessons.length) $("dates").textContent = "これからのレッスンはありません";
+    $("next").disabled = !lessons.some((l) => l.date >= limit);
+  } catch (error) {
+    console.error(error);
+    $("dates").textContent = "日程を読み込めませんでした。時間をおいて開き直してください";
+  }
+}
+$("name").addEventListener("input", () => ($("name-error").textContent = ""));
+
+// 入力のチェック → 確認画面へ
+$("cancel").addEventListener("submit", (event) => {
+  event.preventDefault();
+  let ok = true;
+  if (!picked()) { $("dates-error").textContent = "キャンセルするレッスンを選んでください"; ok = false; }
+  const name = $("name").value.trim();
+  if (!name) { $("name-error").textContent = "お名前を入力してください"; ok = false; }
+  if (!ok) return;
+  const rows = [
+    ["レッスン", `${dayLabel(picked().date)}　${picked().theme}`],
+    ["お名前", name],
+    ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
+    ["ひとこと", $("note").value.trim() || "なし"],
+  ];
+  $("summary").replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    return [dt, dd];
+  }));
+  $("cancel").hidden = true;
+  $("confirm").hidden = false;
+  $("result").textContent = "";
+  scrollTo(0, 0);
+});
+$("back").addEventListener("click", () => { $("confirm").hidden = true; $("cancel").hidden = false; });
+
+$("send").addEventListener("click", async () => {
+  $("send").disabled = true;
+  try {
+    const res = await fetch(`${URL_BASE}cancel_requests`, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ lesson_id: picked().id, name: $("name").value.trim(),
+        line_name: $("line-name").value.trim(), note: $("note").value.trim() }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    $("cancel").reset();
+    $("result").textContent = "キャンセルのご連絡を受け付けました。受付が済んだらLINEでお知らせします。";
+  } catch (error) {
+    console.error(error);
+    $("result").textContent = "送信できませんでした。開催日まで2週間を切った可能性があります。LINEで直接ご連絡ください";
+  }
+  $("confirm").hidden = true;
+  $("cancel").hidden = false;
+  $("send").disabled = false;
+  await load();
+});
+load();
+</script>
+</body>
+</html>
