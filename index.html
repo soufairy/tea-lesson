@@ -3,22 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>紅茶レッスン日程（仮）</title>
-<style>
-body{max-width:32rem;margin:0 auto;padding:16px;font-family:"Hiragino Mincho ProN","Yu Mincho",serif;background:#fbf7f2;color:#3b2a24;line-height:1.7}
-h1{font-size:1.4rem;border-bottom:3px double #9c4f37}
-ul{list-style:none;padding:0}
-li{padding:12px 0;border-bottom:1px solid #d9c8bb}
-strong{display:block;color:#9c4f37}
-li button{font:inherit;min-width:4rem;min-height:2.5rem}
-</style>
+<title>紅茶レッスンのご案内（仮）</title>
+<link rel="stylesheet" href="style.css?v=0.11">
 </head>
 <body>
-<h1>紅茶レッスン日程 <small>v0.7</small></h1>
-<p>これは練習用の仮データです。実際の日程や料金ではありません。</p>
-<section id="sales" hidden></section>
+<p class="demo">これは練習用の仮データです。実際の日程や料金ではありません。</p>
+
+<header class="top">
+  <h1>紅茶レッスンのご案内</h1>
+  <p>テーマごとに、候補日と残席をご覧いただけます。</p>
+</header>
+
+<!-- ここから下の2つは、ログイン中の管理者にだけ見える -->
+<section id="sales" class="office" hidden></section>
+<section id="notice" class="office" hidden>
+  <h2>LINE用の案内文</h2>
+  <p>今日以降の日程と残席から文面を作ります。挨拶の文は送る前に足してください。</p>
+  <button id="notice-make" type="button">案内文を作ってコピー</button>
+  <textarea id="notice-text" rows="14" readonly hidden></textarea>
+</section>
+
 <ul id="list"></ul>
-<details id="admin">
+
+<details id="admin" class="office">
   <summary>管理者ログイン</summary>
   <form id="login">
     <p><label>メール <input id="email" type="email" required autocomplete="username"></label></p>
@@ -26,18 +33,24 @@ li button{font:inherit;min-width:4rem;min-height:2.5rem}
     <button>ログイン</button>
   </form>
   <form id="add" hidden>
-    <h2>予定を追加</h2>
+    <h2 id="add-title">予定を追加</h2>
     <p><label>開催日 <input name="date" type="date" required></label></p>
     <p><label>テーマ <input name="theme" required></label></p>
     <p><label>定員 <input name="capacity" type="number" min="1" value="6" required></label></p>
     <p><label>開始 <input name="start" type="time" value="10:00" required></label></p>
     <p><label>終了 <input name="end" type="time" value="12:00" required></label></p>
     <p><label>料金 <input name="fee" type="number" min="0" value="5000" required></label></p>
-    <button>追加する</button>
+    <button id="add-submit">追加する</button>
+    <button id="add-cancel" type="button" hidden>やめる</button>
   </form>
-  <button id="logout" hidden>ログアウト</button>
-  <p id="message" role="status"></p>
+  <button id="logout" type="button" hidden>ログアウト</button>
 </details>
-<script src="script.js?v=0.7"></script>
+
+<footer class="bottom"><small>v0.11</small></footer>
+
+<!-- 操作の結果を画面の下に数秒だけ出す場所 -->
+<p id="message" role="status"></p>
+
+<script src="script.js?v=0.11"></script>
 </body>
 </html>

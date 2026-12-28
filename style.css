@@ -1,0 +1,155 @@
+/* v0.11：見た目はこのファイルにまとめる
+   色の考え方：アフタヌーンティーのうつわ（白い磁器に青い絵付け）。残席が少ない日だけ紅茶の色で目立たせる */
+:root {
+  --porcelain: #fbfcfd; /* 磁器の白：背景 */
+  --cobalt: #1f3a7a;    /* 絵付けの青：見出し、ボタン */
+  --ink: #1e2233;       /* 濃紺：本文 */
+  --mist: #e7ecf6;      /* 淡い青：罫線、管理者の欄 */
+  --amber: #a15510;     /* 紅茶色：残席わずか */
+  --stone: #6f7589;     /* 灰：補足、満席 */
+  --mincho: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  --gothic: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+}
+
+body {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 0 16px 96px;
+  background: var(--porcelain);
+  color: var(--ink);
+  font-family: var(--gothic);
+  line-height: 1.7;
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+
+.demo {
+  margin: 0 -16px;
+  padding: 6px 16px;
+  background: var(--mist);
+  color: var(--stone);
+  font-size: 0.8125rem;
+}
+
+/* ---- いちばん上 ---- */
+.top { padding: 40px 0 8px; }
+.top h1 {
+  margin: 0;
+  padding-bottom: 14px;
+  border-bottom: 3px double var(--cobalt); /* うつわの縁の二重線 */
+  color: var(--cobalt);
+  font-family: var(--mincho);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.4;
+}
+.top p { margin: 14px 0 0; color: var(--stone); font-size: 0.9375rem; }
+
+/* ---- レッスン（テーマごと） ---- */
+#list { list-style: none; margin: 0; padding: 0; }
+.lesson { padding: 44px 0 40px; border-bottom: 1px solid var(--mist); }
+.lesson:last-child { border-bottom: 0; }
+
+/* 写真（縦3:4）と、その下に横書きのテーマ名 */
+.photo { aspect-ratio: 3 / 4; overflow: hidden; background: var(--mist); }
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.no-photo {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  height: 100%;
+  color: var(--cobalt);
+  font-family: var(--mincho);
+  font-size: 0.875rem;
+  letter-spacing: 0.1em;
+}
+.no-photo svg { width: 96px; height: 96px; }
+.lesson .title {
+  margin: 18px 0 0;
+  color: var(--cobalt);
+  font-family: var(--mincho);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.45;
+}
+
+.meta { margin: 6px 0 4px; color: var(--stone); font-size: 0.875rem; }
+
+/* 候補日 */
+.dates { list-style: none; margin: 0; padding: 0; }
+.dates > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--mist);
+}
+.day { font-family: var(--mincho); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.seats { font-size: 0.9375rem; color: var(--cobalt); }
+.seats.few { color: var(--amber); font-weight: 600; }
+.seats.full { color: var(--stone); }
+.each { flex-basis: 100%; color: var(--stone); font-size: 0.8125rem; }
+
+.apply {
+  display: block;
+  margin-top: 20px;
+  padding: 14px;
+  background: var(--cobalt);
+  color: #fff;
+  font-family: var(--mincho);
+  font-size: 1.0625rem;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-decoration: none;
+}
+
+/* ---- 管理者にだけ見える部分 ---- */
+.office, .tools, .photo-pick {
+  font-size: 0.875rem;
+}
+.office {
+  margin: 24px 0;
+  padding: 16px;
+  background: var(--mist);
+}
+.office h2 { margin: 0 0 8px; font-size: 1rem; }
+.office p { margin: 6px 0; }
+.tools { flex-basis: 100%; margin-top: 6px; padding: 10px 12px; background: var(--mist); }
+.tools summary, #admin summary { cursor: pointer; padding: 6px 0; }
+.people { list-style: none; margin: 4px 0 8px; padding: 0; }
+.people li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.people small { color: var(--stone); }
+.tools form { display: grid; gap: 6px; margin-bottom: 8px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.photo-pick { display: inline-flex; align-items: center; margin-top: 12px; padding: 0 12px; background: var(--mist); cursor: pointer; }
+#logout { margin-top: 16px; }
+
+button, input, textarea { font: inherit; color: inherit; }
+button, .photo-pick { min-height: 44px; } /* 指で押しやすい大きさ */
+button { min-width: 4rem; padding: 0 12px; border: 1px solid var(--cobalt); background: #fff; color: var(--cobalt); }
+button:disabled { border-color: var(--stone); color: var(--stone); opacity: 0.6; }
+input, textarea { box-sizing: border-box; max-width: 100%; padding: 8px; border: 1px solid var(--stone); background: #fff; }
+textarea { width: 100%; margin-top: 10px; }
+
+.bottom { padding: 24px 0; color: var(--stone); text-align: center; }
+
+/* 画面の下に出るお知らせ */
+#message:not(:empty) {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 12px 16px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.9375rem;
+  text-align: center;
+}
