@@ -8,6 +8,7 @@ let accessToken = null; // ログイン中の通行証
 // v0.3：データベースから日付順で受け取って表示する
 async function showLessons() {
   document.getElementById("add").hidden = !accessToken;
+  document.getElementById("sales").hidden = true;
   list.textContent = "読み込み中…";
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/lessons?select=*&order=date`, {
@@ -16,6 +17,7 @@ async function showLessons() {
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const lessons = await res.json();
     list.textContent = lessons.length ? "" : "予定はまだありません";
+    if (accessToken) showSales(lessons);
 
     for (const lesson of lessons) {
       const item = document.createElement("li");
@@ -191,3 +193,25 @@ add.addEventListener("submit", async (event) => {
   if (await save("", "POST", data)) add.reset();
   button.disabled = false;
 });
+
+// v0.7：月ごとの売上見込み（料金 × 申込数）
+function showSales(lessons) {
+  const months = {};
+  for (const lesson of lessons) {
+    const month = lesson.date.slice(0, 7); // "2027-02-13" → "2027-02"
+    months[month] ??= { people: 0, yen: 0 };
+    months[month].people += lesson.booked;
+    months[month].yen += lesson.fee * lesson.booked;
+  }
+  const sales = document.getElementById("sales");
+  const title = document.createElement("h2");
+  title.textContent = "月ごとの売上見込み";
+  sales.replaceChildren(title);
+  for (const [month, total] of Object.entries(months)) {
+    const [year, m] = month.split("-");
+    const row = document.createElement("p");
+    row.textContent = `${year}年${Number(m)}月　申込${total.people}名　${total.yen.toLocaleString()}円`;
+    sales.append(row);
+  }
+  sales.hidden = false;
+}
