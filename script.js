@@ -26,6 +26,15 @@ for (const lesson of lessons) {
   detail.textContent =
     `${lesson.theme}　${lesson.start}〜${lesson.end}　${lesson.fee.toLocaleString()}円`;
 
-  item.append(date, detail);
+  // v0.2：残席は保存せず、毎回計算する
+  const left = lesson.capacity - lesson.booked;
+  const seats = document.createElement("div");
+  if (left <= 0) {
+    seats.textContent = "🈵 満席";
+  } else {
+    seats.textContent = `残席${left}名`;
+  }
+
+  item.append(date, detail, seats);
   list.append(item);
 }
