@@ -14,7 +14,7 @@ li button{font:inherit;min-width:4rem;min-height:2.5rem}
 </style>
 </head>
 <body>
-<h1>紅茶レッスン日程</h1>
+<h1>紅茶レッスン日程 <small>v0.6.1</small></h1>
 <p>これは練習用の仮データです。実際の日程や料金ではありません。</p>
 <ul id="list"></ul>
 <details id="admin">
@@ -24,9 +24,19 @@ li button{font:inherit;min-width:4rem;min-height:2.5rem}
     <p><label>パスワード <input id="password" type="password" required autocomplete="current-password"></label></p>
     <button>ログイン</button>
   </form>
+  <form id="add" hidden>
+    <h2>予定を追加</h2>
+    <p><label>開催日 <input name="date" type="date" required></label></p>
+    <p><label>テーマ <input name="theme" required></label></p>
+    <p><label>定員 <input name="capacity" type="number" min="1" value="6" required></label></p>
+    <p><label>開始 <input name="start" type="time" value="10:00" required></label></p>
+    <p><label>終了 <input name="end" type="time" value="12:00" required></label></p>
+    <p><label>料金 <input name="fee" type="number" min="0" value="5000" required></label></p>
+    <button>追加する</button>
+  </form>
   <button id="logout" hidden>ログアウト</button>
   <p id="message" role="status"></p>
 </details>
-<script src="script.js"></script>
+<script src="script.js?v=0.6.1"></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ let accessToken = null; // ログイン中の通行証
 
 // v0.3：データベースから日付順で受け取って表示する
 async function showLessons() {
+  document.getElementById("add").hidden = !accessToken;
   list.textContent = "読み込み中…";
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/lessons?select=*&order=date`, {
@@ -53,6 +54,14 @@ async function showLessons() {
           });
           item.append(button, " ");
         }
+        const remove = document.createElement("button");
+        remove.textContent = "削除";
+        remove.addEventListener("click", () => {
+          if (confirm(`${lesson.date} の予定を削除しますか？元に戻せません。`)) {
+            save(`?id=eq.${lesson.id}`, "DELETE");
+          }
+        });
+        item.append(remove);
       }
       list.append(item);
     }
@@ -139,3 +148,46 @@ async function changeBooked(lesson, next) {
   }
   await showLessons();
 }
+
+// v0.6：追加と削除
+async function save(query, method, body) {
+  message.textContent = "保存中…";
+  let ok = false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/lessons${query}`, {
+      method,
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      },
+      body: body && JSON.stringify(body),
+    });
+    if (res.status === 401) {
+      logout.click();
+      message.textContent = "もう一度ログインしてください";
+      return false;
+    }
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+    ok = (await res.json()).length > 0;
+    message.textContent = ok ? "保存しました" : "保存できませんでした。権限を確認してください";
+  } catch (error) {
+    console.error(error);
+    message.textContent = "保存に失敗しました";
+  }
+  await showLessons();
+  return ok;
+}
+
+const add = document.getElementById("add");
+add.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = add.querySelector("button");
+  button.disabled = true;
+  const data = Object.fromEntries(new FormData(add));
+  data.capacity = Number(data.capacity);
+  data.fee = Number(data.fee);
+  if (await save("", "POST", data)) add.reset();
+  button.disabled = false;
+});
