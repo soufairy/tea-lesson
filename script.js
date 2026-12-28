@@ -161,7 +161,7 @@ async function showLessons() {
   try {
     // お客様は通行証なし（表示中の予定だけ届く）。管理者は通行証付き（非表示の予定も届く）
     // v0.17：テーマの名前・説明・写真は themes の表から一緒に受け取る
-    const query = "/rest/v1/lessons?select=*,themes(id,name,description,photo)&order=date";
+    const query = "/rest/v1/lessons?select=*,themes(id,name,description,details,photo,theme_photos(id,url,sort_order))&order=date";
     const res = accessToken
       ? await api(query)
       : await fetch(`${SUPABASE_URL}${query}`, { headers: { apikey: SUPABASE_KEY } });
@@ -230,7 +230,19 @@ function flattenLesson(lesson) {
   const theme = lesson.themes;
   if (!theme) return lesson;
   const { themes, ...rest } = lesson;
-  return { ...rest, theme: theme.name, description: theme.description, photo: theme.photo ?? null };
+  // v0.19：写真は複数枚（並び順 → 登録順）。写真の表ができる前の1枚にも対応
+  const photos = (theme.theme_photos ?? [])
+    .filter((photo) => typeof photo.url === "string" && photo.url.startsWith("https://"))
+    .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+  if (!photos.length && theme.photo) photos.push({ id: null, url: theme.photo });
+  return {
+    ...rest,
+    theme: theme.name,
+    description: theme.description,
+    details: theme.details ?? "",
+    photos,
+    photo: photos[0]?.url ?? null,
+  };
 }
 
 async function loadCustomers() {
@@ -282,16 +294,13 @@ function themeCard(theme, dates, people, isAdmin) {
   const stage = document.createElement("div");
   stage.className = "stage";
 
-  const photo = document.createElement("div");
+  // v0.19：写真はテーマに何枚でも。2枚以上なら自動で横に切り替わる
+  const photos = dates[0].photos ?? [];
+  const url = photos[0]?.url;
+  let photo = document.createElement("div");
   photo.className = "photo";
-  // 写真は、テーマの中で最初に見つかったものを使う
-  const url = dates.map((lesson) => lesson.photo).find((value) => value);
-  if (typeof url === "string" && url.startsWith("https://")) {
-    const image = document.createElement("img");
-    image.src = url;
-    image.alt = `${theme}の写真`;
-    image.loading = "lazy";
-    photo.append(image);
+  if (photos.length) {
+    photo = makeCarousel(photos.map((item) => item.url), `${theme}の写真`);
   } else {
     const blank = document.createElement("div");
     blank.className = "no-photo";
@@ -349,6 +358,17 @@ function themeCard(theme, dates, people, isAdmin) {
   desc.textContent = text ?? "";
   item.append(stage, meta);
   if (text) item.append(desc);
+  // v0.19：レッスンの詳細（内容、メニュー、持ち物など）
+  if (dates[0].details) {
+    const more = document.createElement("div");
+    more.className = "details";
+    const head = document.createElement("h3");
+    head.textContent = "レッスンの詳細";
+    const body = document.createElement("p");
+    body.textContent = dates[0].details;
+    more.append(head, body);
+    item.append(more);
+  }
   item.append(days);
 
   // v0.14：テーマごとの「参加を希望する」。押すと、そのテーマの申込画面に移る
@@ -369,20 +389,56 @@ function themeCard(theme, dates, people, isAdmin) {
     item.append(apply);
   }
 
-  // 写真の入れ替え（管理者だけ。photo の列ができてから使える）
-  if (isAdmin && "photo" in dates[0]) {
+  // v0.19：写真の管理（管理者だけ）。何枚でも選べて、1枚ずつ外せる
+  if (isAdmin) {
+    const box = document.createElement("div");
+    box.className = "photo-manage";
+    const strip = document.createElement("div");
+    strip.className = "photo-strip";
+    photos.forEach((item, index) => {
+      if (!item.id) return; // 写真の表に移る前の1枚は、ここでは扱わない
+      const thumb = document.createElement("div");
+      thumb.className = "thumb";
+      const image = document.createElement("img");
+      image.src = item.url;
+      image.alt = `${index + 1}枚目`;
+      image.loading = "lazy";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "thumb-remove";
+      remove.setAttribute("aria-label", `${index + 1}枚目の写真を外す`);
+      remove.textContent = "×";
+      remove.addEventListener("click", () => {
+        if (confirm(`${index + 1}枚目の写真を外しますか？`)) save(`theme_photos?id=eq.${item.id}`, "DELETE");
+      });
+      thumb.append(image, remove);
+      if (index > 0) {
+        const first = document.createElement("button");
+        first.type = "button";
+        first.className = "thumb-first";
+        first.textContent = "先頭に";
+        const minOrder = Math.min(...photos.map((p) => p.sort_order ?? 0));
+        first.addEventListener("click", () => save(`theme_photos?id=eq.${item.id}`, "PATCH", { sort_order: minOrder - 1 }));
+        thumb.append(first);
+      }
+      strip.append(thumb);
+    });
     const pick = document.createElement("label");
     pick.className = "photo-pick";
-    pick.textContent = url ? "写真を入れ替える" : "写真を選ぶ";
+    pick.textContent = photos.length ? "＋ 写真を追加" : "写真を選ぶ";
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
+    input.multiple = true; // 何枚でもまとめて選べる
     input.hidden = true;
     input.addEventListener("change", () => {
-      if (input.files[0]) uploadPhoto(input.files[0], dates);
+      if (input.files.length) uploadPhotos([...input.files], dates);
     });
     pick.append(input);
-    item.append(pick);
+    if (strip.children.length) box.append(strip);
+    box.append(pick);
+    if (photos.length > 1) box.append(Object.assign(document.createElement("p"), { className: "hint", textContent: "最初の1枚が一覧の写真になります。お客様のページでは自動で切り替わります" }));
+    item.append(box);
   }
   return item;
 }
@@ -630,7 +686,7 @@ add.addEventListener("submit", async (event) => {
   addSubmit.disabled = true;
   let themeId;
   try {
-    themeId = await themeIdFor(data.theme, data.description.trim());
+    themeId = await themeIdFor(data.theme, data.description.trim(), (data.details ?? "").trim());
   } catch (error) {
     console.error(error);
     addSubmit.disabled = false;
@@ -638,6 +694,7 @@ add.addEventListener("submit", async (event) => {
   }
   delete data.theme;
   delete data.description;
+  delete data.details;
   data.theme_id = themeId;
   delete data.is_public;
   if (hasVisibility()) data.is_public = add.elements.is_public.checked;
@@ -652,21 +709,25 @@ add.addEventListener("submit", async (event) => {
 });
 
 // v0.17：テーマ名からテーマを探し、なければ作る。説明が変わっていれば書き換える
-async function themeIdFor(name, description) {
-  const res = await api(`/rest/v1/themes?select=id,description&name=eq.${encodeURIComponent(name)}`);
+async function themeIdFor(name, description, details = "") {
+  const res = await api(`/rest/v1/themes?select=id,description,details&name=eq.${encodeURIComponent(name)}`);
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   const found = (await res.json())[0];
   if (found) {
-    if (description && description !== found.description) {
+    // 説明と詳細は、空でない値が入っていて、今と違うときだけ書き換える
+    const change = {};
+    if (description && description !== found.description) change.description = description;
+    if (details && details !== found.details) change.details = details;
+    if (Object.keys(change).length) {
       const patch = await api(`/rest/v1/themes?id=eq.${found.id}`, {
         method: "PATCH",
-        body: JSON.stringify({ description }),
+        body: JSON.stringify(change),
       });
       if (!patch.ok) throw new Error(`${patch.status} ${await patch.text()}`);
     }
     return found.id;
   }
-  const created = await api("/rest/v1/themes", { method: "POST", body: JSON.stringify({ name, description }) });
+  const created = await api("/rest/v1/themes", { method: "POST", body: JSON.stringify({ name, description, details }) });
   if (!created.ok) throw new Error(`${created.status} ${await created.text()}`);
   return (await created.json())[0].id;
 }
@@ -683,6 +744,7 @@ function startEdit(lesson) {
   add.elements.fee.value = lesson.fee;
   add.elements.is_public.checked = lesson.is_public !== false;
   add.elements.description.value = lesson.description ?? "";
+  add.elements.details.value = lesson.details ?? "";
   addTitle.textContent = `予定を編集（${lesson.date}）`;
   addSubmit.textContent = "更新する";
   openDialog(addDialog);
@@ -803,27 +865,35 @@ function shrink(file) {
   });
 }
 
-// 写真を置き場所に送り、その住所（URL）をテーマの全候補日に書き込む
-async function uploadPhoto(file, dates) {
-  say("写真を送っています…");
+// v0.19：選んだ写真を1枚ずつ縮めて置き場所に送り、テーマの写真として登録する
+async function uploadPhotos(files, dates) {
   lockButtons();
+  const start = Math.max(0, ...(dates[0].photos ?? []).map((photo) => photo.sort_order ?? 0)) + 1;
+  const rows = [];
   try {
-    const blob = await shrink(file);
-    const name = `${Date.now()}.jpg`; // 毎回ちがう名前にして、古い写真を上書きしない
-    const res = await api(`/storage/v1/object/${PHOTO_BUCKET}/${name}`, {
-      method: "POST",
-      headers: { "Content-Type": "image/jpeg" },
-      body: blob,
-    });
-    if (res.status === 401) return signOut("時間が経ったので、もう一度ログインしてください");
-    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-    const url = `${SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${name}`;
-    await save(`themes?id=eq.${dates[0].theme_id}`, "PATCH", { photo: url }); // v0.17：写真はテーマに1つ
+    for (const [index, file] of files.entries()) {
+      say(`写真を送っています…（${index + 1}/${files.length}）`);
+      const blob = await shrink(file);
+      const name = `${Date.now()}-${index}.jpg`; // 毎回ちがう名前にして、古い写真を上書きしない
+      const res = await api(`/storage/v1/object/${PHOTO_BUCKET}/${name}`, {
+        method: "POST",
+        headers: { "Content-Type": "image/jpeg" },
+        body: blob,
+      });
+      if (res.status === 401) return signOut("時間が経ったので、もう一度ログインしてください");
+      if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+      rows.push({
+        theme_id: dates[0].theme_id,
+        url: `${SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${name}`,
+        sort_order: start + index,
+      });
+    }
   } catch (error) {
     console.error(error);
-    say("写真を送れませんでした");
-    await showLessons();
+    say(rows.length ? `${rows.length}枚まで送れました。残りは送れませんでした` : "写真を送れませんでした");
   }
+  if (rows.length) await save("theme_photos", "POST", rows);
+  else await showLessons();
 }
 
 // ===== 売上見込み（v0.7）とCSV（v0.10） =====
@@ -1073,7 +1143,18 @@ function setBadge(name, count) {
 }
 async function showTodo(coming) {
   const round = ++todoRound;
-  const tasks = []; // { level: 急ぎ度, text, href, action: { label, run } }
+  const tasks = []; // { group, text, sub, href, action: { label, run } }
+
+  // v0.19：2人で共有している「済んだ」記録（表がまだ無ければ空）
+  let done = [];
+  try {
+    const res = await api("/rest/v1/todo_done?select=kind,target,done_at&order=done_at.desc&limit=300");
+    if (res.ok) done = await res.json();
+  } catch (error) {
+    console.error(error);
+  }
+  const doneAt = (kind, target) => done.find((row) => row.kind === kind && row.target === String(target))?.done_at;
+  const markDone = (kind, target) => save("todo_done", "POST", { kind, target: String(target) });
 
   // 1. 参加希望（人の数で数える）
   try {
@@ -1108,20 +1189,28 @@ async function showTodo(coming) {
     if (lesson.is_public === false) {
       tasks.push({ group: "hidden", text: lesson.theme, sub: `${when}・公開する準備はできていますか`, href });
     } else if (days <= 7) {
-      tasks.push({ group: "prep", text: lesson.theme, sub: `${when}（あと${days}日）・参加${lesson.booked}名：準備とリマインド`, href });
+      // リマインドを送ったら、その回は出さない
+      if (!doneAt("remind", lesson.id)) {
+        tasks.push({
+          group: "prep", text: lesson.theme, sub: `${when}（あと${days}日）・参加${lesson.booked}名：準備とリマインド`, href,
+          action: { label: "リマインドした", run: () => markDone("remind", lesson.id) },
+        });
+      }
     } else if (days <= 21 && left > 0) {
-      tasks.push({ group: "invite", text: lesson.theme, sub: `${when}・残席${left}名：LINEで案内を送りましょう`, href });
+      // 案内を送ったら、7日間は出さない（まだ空いていれば、また知らせる）
+      const sent = doneAt("invite", lesson.id);
+      if (!sent || Date.now() - new Date(sent).getTime() > 7 * 86400000) {
+        tasks.push({
+          group: "invite", text: lesson.theme, sub: `${when}・残席${left}名：LINEで案内を送りましょう`, href,
+          action: { label: "案内した", run: () => markDone("invite", lesson.id) },
+        });
+      }
     }
   }
 
   // 4. 月はじめ（1〜10日）：先月の売上の確認とCSVの保存（済んだかはこの端末に覚える）
   const month = lastMonth();
-  let reported = false;
-  try {
-    reported = localStorage.getItem(`tea-lesson-report-${month.key}`) === "done";
-  } catch (error) {
-    console.error(error);
-  }
+  const reported = !!doneAt("report", month.key); // v0.19：2人で共有
   const lastMonthLessons = lessonsNow.filter((lesson) => lesson.date.startsWith(month.key));
   if (new Date().getDate() <= 10 && !reported && lastMonthLessons.length) {
     tasks.push({
@@ -1132,12 +1221,7 @@ async function showTodo(coming) {
         label: "CSVを保存",
         run: () => {
           downloadCsv(lastMonthLessons, month.key);
-          try {
-            localStorage.setItem(`tea-lesson-report-${month.key}`, "done");
-          } catch (error) {
-            console.error(error);
-          }
-          showTodo(coming);
+          markDone("report", month.key);
         },
       },
     });
@@ -1145,7 +1229,7 @@ async function showTodo(coming) {
 
   // 5. 写真がないテーマ
   for (const [theme, dates] of byTheme(coming)) {
-    if (!dates.some((lesson) => lesson.photo)) {
+    if (!dates.some((lesson) => lesson.photos?.length)) {
       tasks.push({ group: "photo", text: theme, sub: "テーマの画面の「写真を選ぶ」から登録", href: "#" + encodeURIComponent(theme) });
     }
   }
@@ -1205,6 +1289,25 @@ async function showTodo(coming) {
     none.className = "task none";
     none.textContent = "今やることはありません";
     items.push(none);
+  }
+  // v0.19：最近済ませたこと（2人で共有。新しい順に5件）
+  if (done.length) {
+    const recent = document.createElement("section");
+    recent.className = "task-recent";
+    const head = document.createElement("h3");
+    head.textContent = "最近済ませたこと";
+    const rows = document.createElement("ul");
+    const kinds = { invite: "残席の案内", remind: "リマインド", report: "売上の確認" };
+    for (const row of done.slice(0, 5)) {
+      const lesson = lessonsNow.find((item) => String(item.id) === row.target);
+      const what = row.kind === "report" ? monthName(row.target) : lesson ? `${dayLabel(lesson.date)} ${lesson.theme}` : "";
+      const when = new Date(row.done_at).toLocaleDateString("ja-JP", { month: "numeric", day: "numeric" });
+      const li = document.createElement("li");
+      li.textContent = `${when}　${kinds[row.kind]}：${what}`;
+      rows.append(li);
+    }
+    recent.append(head, rows);
+    items.push(recent);
   }
   const list = document.createElement("div");
   list.className = "task-list";

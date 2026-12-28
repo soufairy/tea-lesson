@@ -50,13 +50,9 @@ function themeCard(theme, dates) {
   const info = dates[0];
 
   const stage = el("div", "stage");
-  const photo = el("div", "photo");
-  if (typeof info.photo === "string" && info.photo.startsWith("https://")) {
-    const image = el("img");
-    image.src = info.photo;
-    image.alt = `${theme}の写真`;
-    image.loading = "lazy";
-    photo.append(image);
+  let photo = el("div", "photo");
+  if (info.photos.length) {
+    photo = makeCarousel(info.photos, `${theme}の写真`); // 2枚以上なら自動で切り替わる
   } else {
     const blank = el("div", "no-photo");
     blank.innerHTML = CUP; // 自分で書いた決まった絵だけ。届いた文字は innerHTML に入れない
@@ -68,6 +64,11 @@ function themeCard(theme, dates) {
   const same = dates.every((lesson) => timeAndFee(lesson) === timeAndFee(info));
   item.append(stage, el("p", "meta", monthLabel(dates) + (same ? `　${timeAndFee(info)}` : "")));
   if (info.description) item.append(el("p", "desc", info.description));
+  if (info.details) {
+    const more = el("div", "details");
+    more.append(el("h3", "", "レッスンの詳細"), el("p", "", info.details));
+    item.append(more);
+  }
 
   const days = el("ul", "dates");
   for (const lesson of dates) {
@@ -126,13 +127,22 @@ async function showLessons() {
   list.textContent = "読み込み中…";
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/lessons?select=*,themes(name,description,photo)&order=date`,
+      `${SUPABASE_URL}/rest/v1/lessons?select=*,themes(name,description,details,photo,theme_photos(url,sort_order))&order=date`,
       { headers: { apikey: SUPABASE_KEY } }
     );
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const lessons = (await res.json())
       .filter((row) => row.themes)
-      .map((row) => ({ ...row, theme: row.themes.name, description: row.themes.description, photo: row.themes.photo }));
+      .map((row) => {
+        // v0.19：写真は複数枚（並び順に）
+        const photos = (row.themes.theme_photos ?? [])
+          .filter((photo) => typeof photo.url === "string" && photo.url.startsWith("https://"))
+          .sort((a, b) => a.sort_order - b.sort_order)
+          .map((photo) => photo.url);
+        if (!photos.length && row.themes.photo) photos.push(row.themes.photo);
+        return { ...row, theme: row.themes.name, description: row.themes.description,
+          details: row.themes.details ?? "", photos, photo: photos[0] ?? null };
+      });
     const coming = byTheme(lessons.filter((lesson) => lesson.date >= today()));
     const done = byTheme(lessons.filter((lesson) => lesson.date < today()).reverse()); // 新しい順
 
