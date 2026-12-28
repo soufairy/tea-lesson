@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.28">
+<link rel="stylesheet" href="style.css?v=0.29">
 </head>
 <body class="admin" data-lessons="date">
 <header class="app-header">
@@ -97,6 +97,7 @@
         <label>終了<input name="end" type="time" value="14:30" required></label>
       </div>
       <p><label>定員（名）<input name="capacity" type="number" inputmode="numeric" min="1" value="6" required></label></p>
+      <label class="check" id="extra-row"><input name="extra" type="checkbox"> 追加募集として出す（残席の数を見せる）</label>
       <p class="hint" id="same-time">日にちを増やすと、時間と定員は同じで登録されます。あとから1日ずつ変えられます。</p>
     </fieldset>
     <label class="check" id="public-row"><input name="is_public" type="checkbox" checked> お客様のページに表示する</label>
@@ -192,10 +193,10 @@
 <!-- 操作の結果を画面の下に数秒だけ出す場所 -->
 <p id="message" role="status"></p>
 
-<script src="carousel.js?v=0.28"></script>
-<script src="script.js?v=0.28"></script>
-<script src="requests.js?v=0.28"></script>
-<script src="customers.js?v=0.28"></script>
-<script src="pages.js?v=0.28"></script>
+<script src="carousel.js?v=0.29"></script>
+<script src="script.js?v=0.29"></script>
+<script src="requests.js?v=0.29"></script>
+<script src="customers.js?v=0.29"></script>
+<script src="pages.js?v=0.29"></script>
 </body>
 </html>

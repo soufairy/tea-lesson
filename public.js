@@ -73,10 +73,10 @@ function themeCard(theme, dates) {
   const days = el("ul", "dates");
   for (const lesson of dates) {
     const row = el("li");
-    const left = lesson.capacity - lesson.booked;
+    const state = seatsState(lesson);
     row.append(
       el("span", "day", dayLabel(lesson.date)),
-      el("span", left <= 0 ? "seats full" : left <= 2 ? "seats few" : "seats", left <= 0 ? "満席" : `残席${left}名`)
+      el("span", `seats ${state.kind}`, state.text)
     );
     row.append(el("span", "each", `${timeLabel(lesson)}・定員${lesson.capacity}名`));
     days.append(row);
@@ -86,7 +86,7 @@ function themeCard(theme, dates) {
   const open = dates.some((lesson) => lesson.booked < lesson.capacity);
   const join = el(open ? "a" : "p", open ? "apply" : "apply closed", open ? "このレッスンに申し込む" : "すべての日程が満席です");
   if (open) join.href = `reserve.html?theme=${encodeURIComponent(theme)}`;
-  if (open) item.append(seatsNote());
+  if (open) item.append(seatsNote(dates.some((lesson) => seatsState(lesson).kind === "extra")));
   item.append(join);
   return item;
 }

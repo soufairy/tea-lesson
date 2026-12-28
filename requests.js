@@ -37,6 +37,11 @@ async function showRequests() {
   const devices = deviceRes.ok ? await deviceRes.json() : [];
   if (mine !== round || !accessToken) return;
 
+  // v0.29：日ごとの申し込みの数
+  askedCounts = new Map();
+  for (const row of rows ?? []) askedCounts.set(row.lesson_id, (askedCounts.get(row.lesson_id) ?? 0) + 1);
+  paintAsked();
+
   // 同じ人が一度に送った日をまとめる（v0.16より前の希望は1件ずつ）
   const groups = new Map();
   for (const row of rows ?? []) {
@@ -93,7 +98,7 @@ async function showRequests() {
       if (lesson && lesson.is_public === false) warns.push("ページに載せていない予定");
       if (people.some((p) => p.lesson_id === row.lesson_id && sameName(p.name, row.name) && p.status !== "cancelled")) warns.push("同じ名前の参加者がいます");
       if (warns.length) line.append(el("small", "warn", warns.join("・")));
-      else if (lesson) line.append(el("small", "", `残席${left}名`));
+      else if (lesson) line.append(el("small", askedCounts.get(lesson.id) > left ? "warn" : "", `あと${left}名・申し込み${askedCounts.get(lesson.id)}名`));
 
       const ok = el("button", "", choose ? "この日で予約を確定する" : "予約を確定する");
       ok.type = "button";

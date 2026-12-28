@@ -54,14 +54,16 @@ function showPage() {
       const seats = row.querySelector(".seats");
       const left = Number(seats?.textContent.match(/\d+/)?.[0] ?? 0);
       const full = !!seats?.classList.contains("full");
-      return m ? { day: `${m[1]}/${m[2]}(${m[3]})`, full, left } : null;
+      // v0.29：お客様のページでは、一斉募集（open）か追加募集（extra）かの印が付いている
+      const kind = ["open", "extra"].find((name) => seats?.classList.contains(name));
+      return m ? { day: `${m[1]}/${m[2]}(${m[3]})`, full, left, kind } : null;
     }).filter(Boolean);
     const mini = document.createElement("span");
     mini.className = "mini";
     for (const row of rows.slice(0, 4)) {
       const chip = document.createElement("span");
-      chip.className = row.full ? "mini-day full" : row.left <= 2 ? "mini-day few" : "mini-day";
-      chip.textContent = row.full ? `${row.day} 満席` : `${row.day} 残${row.left}`;
+      chip.className = row.full ? "mini-day full" : row.kind === "extra" || (!row.kind && row.left <= 2) ? "mini-day few" : "mini-day";
+      chip.textContent = row.full ? `${row.day} 満席` : row.kind === "open" ? row.day : `${row.day} 残${row.left}`;
       mini.append(chip);
     }
     if (rows.length > 4) mini.append(Object.assign(document.createElement("span"), { className: "mini-more", textContent: `ほか${rows.length - 4}日` }));
@@ -69,6 +71,11 @@ function showPage() {
     const state = document.createElement("span");
     state.className = !open ? "state full" : rows.some((row) => !row.full && row.left <= 2) ? "state few" : "state open";
     state.textContent = !open ? "満席" : state.className.includes("few") ? "残りわずか" : "受付中";
+    if (rows.some((row) => row.kind)) {
+      const general = rows.some((row) => row.kind === "open");
+      state.className = general ? "state open" : "state few";
+      state.textContent = general ? "募集中" : "追加募集";
+    }
     label.append(state);
     // v0.19.1：料金と時間（日程によって違うときは「〜」）
     const fees = [...new Set([...item.querySelectorAll(".meta, .each")]
@@ -93,8 +100,8 @@ function showPage() {
   // v0.26：お客様向けの一覧に、残席がいつの数かを添える
   const seatsBox = document.getElementById("seats-note");
   if (seatsBox) {
-    seatsBox.hidden = !listView || !items.length;
-    if (items.length && !seatsBox.firstChild) seatsBox.append(seatsNote());
+    seatsBox.hidden = !listView || !document.querySelector("#list .seats.open, #list .seats.extra"); // 全部満席なら出さない
+    if (items.length && !seatsBox.firstChild) seatsBox.append(seatsNote(!!document.querySelector("#list .seats.extra")));
   }
   back.hidden = view !== "theme" && view !== "archive";
   back.href = isAdminPage ? "#lessons" : "#";

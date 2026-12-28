@@ -1370,3 +1370,13 @@ textarea::placeholder { color: #b3aaa2; }
 .date-choice .when em { color: var(--stone); font-size: 0.8125rem; font-style: normal; }
 .date-choice small { flex-shrink: 0; }
 .form-part .hint { color: var(--stone); font-size: 0.8125rem; }
+
+/* ---------- v0.29：一斉募集と追加募集 ---------- */
+.seats.open { background: #e8f1ea; color: #4f7357; }
+.seats.extra, .mark-extra { background: var(--amber-soft); color: var(--amber); font-weight: 700; }
+.date-choice small.open { color: #4f7357; }
+.date-choice small.extra { color: var(--amber); font-weight: 700; }
+.agenda-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; }
+.agenda-marks:not(:has(> :not([hidden]))) { display: none; }
+.mark-extra { padding: 1px 10px; border-radius: 999px; font-size: 0.75rem; }
+.asked { min-height: 32px; color: var(--cobalt); font-size: 0.875rem; font-weight: 700; line-height: 32px; }

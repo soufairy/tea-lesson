@@ -304,7 +304,15 @@ function showAgenda(coming, people) {
       make("span", left <= 0 ? "seats full" : left <= 2 ? "seats few" : "seats", `${lesson.booked}/${lesson.capacity}名${left <= 0 ? "・満席" : ""}`)
     );
     card.append(head, make("p", "agenda-theme", lesson.theme), make("p", "agenda-time", timeLabel(lesson)));
-    if (lesson.is_public === false) card.append(make("span", "secret", "ページに載せていません"));
+    const marks = make("p", "agenda-marks");
+    if (lesson.is_public === false) marks.append(make("span", "secret", "ページに載せていません"));
+    if (lesson.extra && left > 0) marks.append(make("span", "mark-extra", "追加募集中"));
+    const asked = make("a", "asked"); // この日に来ている申し込みの数（requests.js が入れる）
+    asked.href = "#requests";
+    asked.dataset.lesson = lesson.id;
+    asked.hidden = true;
+    marks.append(asked);
+    card.append(marks);
     const who = make("p", "who-comes");
     for (const person of mine.filter((person) => !isUnnamed(person))) {
       const chip = make(person.customer_id ? "a" : "span", "who-chip", person.name);
@@ -325,6 +333,16 @@ function showAgenda(coming, people) {
   }
   if (!coming.length) parts.push(make("p", "hint", "これからの予定はありません。「＋ 予定を追加」から登録できます。"));
   document.getElementById("agenda").replaceChildren(...parts);
+  paintAsked();
+}
+// v0.29：一斉募集で日にちを割り振るときのために、日ごとの申し込みの数を出す
+let askedCounts = new Map();
+function paintAsked() {
+  for (const node of document.querySelectorAll("#agenda .asked")) {
+    const count = askedCounts.get(Number(node.dataset.lesson)) ?? 0;
+    node.hidden = !count;
+    node.textContent = `返事待ちの申し込み ${count}名`;
+  }
 }
 document.getElementById("lesson-switch").addEventListener("click", (event) => {
   const by = event.target.dataset?.by;
@@ -879,6 +897,7 @@ add.addEventListener("submit", async (event) => {
   delete data.fee; // 料金はテーマから写される（データベース側の決まり）
   data.theme_id = themeId;
   delete data.is_public;
+  data.extra = add.elements.extra.checked; // v0.29：追加募集
   if (hasVisibility()) data.is_public = add.elements.is_public.checked;
   const dates = data.dates;
   delete data.dates;
@@ -943,6 +962,7 @@ function startEdit(lesson) {
   add.elements.start.value = lesson.start.slice(0, 5); // "11:30:00" でも "11:30" にそろえる
   add.elements.end.value = lesson.end.slice(0, 5);
   add.elements.is_public.checked = lesson.is_public !== false;
+  add.elements.extra.checked = lesson.extra === true;
   fillTheme(lesson);
   addTitle.textContent = `予定を編集（${dayLabel(lesson.date)}）`;
   document.getElementById("extra-dates").replaceChildren();
@@ -1466,7 +1486,7 @@ function noticeMessage(lessons) {
     if (!allSame && same) lines.push(timeAndFee(dates[0]));
     for (const lesson of dates) {
       const left = lesson.capacity - lesson.booked;
-      const seats = left <= 0 ? "🈵" : `残席${left}名`;
+      const seats = left <= 0 ? "🈵" : lesson.extra ? `追加募集・残席${left}名` : "募集中";
       lines.push(`${dayLabel(lesson.date)} ${seats}` + (same ? "" : `　${timeAndFee(lesson)}`));
     }
   }

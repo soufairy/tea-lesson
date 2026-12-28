@@ -7,16 +7,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.28">
+<link rel="stylesheet" href="style.css?v=0.29">
 </head>
 <body class="public">
 <header class="site-header">
   <a class="brand" href="./">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
 </header>
-<header class="top"><h1>参加のお申し込み</h1><p id="theme-name" class="theme-name" hidden></p><p>送信後、LINEのお返事で<br>ご予約が確定します。</p></header>
+<header class="top"><h1>参加のお申し込み</h1><p id="theme-name" class="theme-name" hidden></p><p>参加できる日を選んで、送信してください。<br>LINEのお返事で、ご予約が確定します。</p></header>
 <form id="request" class="sheet" novalidate>
   <fieldset class="choices">
-    <legend>参加できる日（複数選べます）</legend>
+    <legend>参加できる日<span class="optional">いくつでも</span></legend>
     <div id="dates"><p class="hint">読み込み中…</p></div>
     <p class="field-error" id="dates-error" aria-live="polite"></p>
   </fieldset>
@@ -96,8 +96,8 @@
   <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
 </nav>
 
-<script src="seats.js?v=0.28"></script>
-<script src="mine.js?v=0.28"></script>
+<script src="seats.js?v=0.29"></script>
+<script src="mine.js?v=0.29"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const theme = new URLSearchParams(location.search).get("theme");
@@ -157,14 +157,15 @@ async function load() {
       text.className = "when";
       text.append(`${dayLabel(l.date)}${theme ? "" : "　" + l.theme}`, Object.assign(document.createElement("em"), { textContent: timeLabel(l) }));
       const seats = document.createElement("small");
-      seats.textContent = left <= 0 ? "満席" : `残席${left}名`;
+      seats.textContent = seatsState(l).text;
+      seats.className = seatsState(l).kind;
       label.append(box, text, seats);
       return label;
     });
     $("dates").replaceChildren(...boxes);
     if (theme && lessons.length) $("theme-name").textContent = `${theme}　${lessons[0].fee.toLocaleString()}円`;
     const open = lessons.some((l) => l.booked < l.capacity);
-    if (open) $("dates").append(seatsNote());
+    if (open) $("dates").append(seatsNote(lessons.some((l) => seatsState(l).kind === "extra")));
     if (!open) {
       const none = document.createElement("p");
       none.className = "hint";
