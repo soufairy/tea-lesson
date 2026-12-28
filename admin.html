@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.26">
+<link rel="stylesheet" href="style.css?v=0.27">
 </head>
 <body class="admin" data-lessons="date">
 <header class="app-header">
@@ -174,7 +174,8 @@
     <p><label>お名前<input name="name" required maxlength="40"></label></p>
     <p><label>LINEの表示名（任意）<input name="line_name" maxlength="40" placeholder="お名前と違う場合"></label></p>
     <p><label>電話番号の下4桁（任意）<input name="phone4" class="phone4" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" title="数字4つ"></label></p>
-    <p><label>メモ（任意）<textarea name="memo" rows="4" maxlength="500" placeholder="好み、ご紹介者、気をつけることなど"></textarea></label></p>
+    <p><label>ご紹介者・先生とのつながり（任意）<input name="referrer" maxlength="60" placeholder="例：〇〇様のご紹介"></label></p>
+    <p><label>メモ（任意）<textarea name="memo" rows="4" maxlength="500" placeholder="好み、気をつけることなど"></textarea></label></p>
     <p class="hint">健康に関わること（アレルギーなど）は、レッスンの準備に必要な範囲だけにしてください。</p>
     <p class="dialog-note" aria-live="polite"></p>
     <div class="dialog-actions">
@@ -187,10 +188,10 @@
 <!-- 操作の結果を画面の下に数秒だけ出す場所 -->
 <p id="message" role="status"></p>
 
-<script src="carousel.js?v=0.26"></script>
-<script src="script.js?v=0.26"></script>
-<script src="requests.js?v=0.26"></script>
-<script src="customers.js?v=0.26"></script>
-<script src="pages.js?v=0.26"></script>
+<script src="carousel.js?v=0.27"></script>
+<script src="script.js?v=0.27"></script>
+<script src="requests.js?v=0.27"></script>
+<script src="customers.js?v=0.27"></script>
+<script src="pages.js?v=0.27"></script>
 </body>
 </html>

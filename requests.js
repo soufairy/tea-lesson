@@ -69,6 +69,7 @@ async function showRequests() {
         first.want_all ? `選んだ${items.length}日すべてに参加したい` : `${items.length}日のうち、どれか1日でよい`));
     }
     if (first.note) card.append(el("p", "request-note", `ひとこと：${first.note}`));
+    if (first.heard?.length) card.append(heardBox(first)); // v0.27
     // v0.25：どなたの予約にするか。登録済みのスマホからなら決まっている。はじめての方は選ぶ
     const known = first.customer_id ? customersNow.find((customer) => customer.id === first.customer_id) : null;
     const picker = known ? null : whoPicker(first, people);
@@ -126,6 +127,31 @@ async function showRequests() {
   requests.hidden = false;
 }
 
+// v0.27：どこで知ったかと、ご紹介者。ご紹介者がお客様一覧にいるかも、あわせて見せる
+function heardBox(row) {
+  const isNew = !row.heard.includes("参加したことがある");
+  const box = el("div", isNew ? "heard-box new" : "heard-box");
+  if (isNew) box.append(el("strong", "", "はじめての方"));
+  box.append(el("p", "", `きっかけ：${row.heard.join("・")}`));
+  if (row.referrer) {
+    box.append(el("p", "", `ご紹介者・つながり：${row.referrer}`));
+    const found = findReferrer(row.referrer);
+    if (found) {
+      const link = el("a", "", `お客様一覧の ${found.name} さんを見る`);
+      link.href = `#customer-${found.id}`;
+      box.append(link);
+    } else if (row.heard.includes("友人・知人の紹介")) {
+      box.append(el("p", "heard-help", "このお名前は、お客様一覧に見つかりません。心当たりがなければ、お返事の前にLINEで確かめてください。"));
+    }
+  }
+  return box;
+}
+// 「山田花子様」「山田花子さん」でも見つける。同じお名前が2人いるときは決めつけない
+function findReferrer(text) {
+  const same = customersNow.filter((customer) => sameName(customer.name, text.trim().replace(/(様|さま|さん)$/, "")));
+  return same.length === 1 ? same[0] : null;
+}
+
 const visitCount = (id, people) => people.filter((p) => p.customer_id === id && p.status !== "cancelled"
   && (lessonsNow.find((l) => l.id === p.lesson_id)?.date ?? "") < today()).length;
 
@@ -151,6 +177,8 @@ function whoPicker(from, people, forPage = false) {
     const customer = picked();
     // 予約にお名前が入っていないと、開けるようにしても予約は出ない
     if (!customer && forPage && !same.length) return "お客様一覧に、このお名前がありません。ご予約のある方なら、先に「予定」でその日の参加者のお名前を入れてください。";
+    // 「参加したことがある」と答えたのに、一覧にお名前がない
+    if (!customer && !same.length && from.heard?.includes("参加したことがある")) return "「参加したことがある」とのことですが、お客様一覧にまだお名前がありません。心当たりがなければ、LINEで確かめてください。確定すると、新しいお客様として登録します。";
     if (!customer) return same.length ? "同じお名前の方がいますが、別の新しいお客様として登録します。" : "はじめてのお客様として、お客様一覧に登録します。";
     const about = `これまでの参加 ${visitCount(customer.id, people)}回${customer.line_name ? `・LINE名 ${customer.line_name}` : ""}\n`;
     return about + (mark(customer) === "下4桁が一致" ? "お名前と下4桁が、登録と一致しています。"
@@ -159,7 +187,7 @@ function whoPicker(from, people, forPage = false) {
   };
   const draw = () => {
     warn.textContent = text();
-    warn.classList.toggle("fine", (!same.length && !forPage) || (!!picked() && mark(picked()) === "下4桁が一致"));
+    warn.classList.toggle("fine", (!same.length && !forPage && !from.heard?.includes("参加したことがある")) || (!!picked() && mark(picked()) === "下4桁が一致"));
   };
   select.addEventListener("change", draw);
   draw();

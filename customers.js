@@ -95,7 +95,7 @@ function renderCustomerList(history) {
 
   const search = node("input", "customer-search");
   search.type = "search";
-  search.placeholder = "お名前・LINE名・メモで探す";
+  search.placeholder = "お名前・紹介者・メモで探す";
   search.value = customerSearch;
   const chips = node("div", "chips");
   chips.setAttribute("role", "group");
@@ -118,7 +118,7 @@ function renderCustomerList(history) {
     // 最近来てくださった順。まだ参加のない方は名前順で最後に
     const shown = all
       .filter((f) => matchesFilter(f))
-      .filter((f) => !customerSearch || [f.customer.name, f.customer.line_name ?? "", f.customer.memo ?? ""].some((text) => text.includes(customerSearch)))
+      .filter((f) => !customerSearch || [f.customer.name, f.customer.line_name ?? "", f.customer.memo ?? "", f.customer.referrer ?? ""].some((text) => text.includes(customerSearch)))
       .sort((a, b) => b.last.localeCompare(a.last) || a.customer.name.localeCompare(b.customer.name, "ja"));
 
     list.replaceChildren(...shown.map(({ customer, done, next }) => {
@@ -243,6 +243,9 @@ function renderCustomerDetail(id, visits, token, devices) {
   const title = node("h2", "", `${customer.name} さん`);
   const line = node("p", "line-name", customer.line_name ? `LINEの表示名：${customer.line_name}` : "LINEの表示名：未登録");
   const phone = node("p", "line-name", `電話番号の下4桁：${customer.phone4 || "未登録"}`);
+  // v0.27：どこで知ったかと、ご紹介者
+  const from = node("p", "line-name", `ご紹介者・つながり：${customer.referrer || "未登録"}`);
+  if (customer.heard?.length) from.append(node("br"), `きっかけ：${customer.heard.join("・")}`);
   const confirmed = visits.filter((visit) => visit.status === "confirmed");
   const done = confirmed.filter((visit) => visit.lesson.date < today());
   const summary = node("p", "customer-summary",
@@ -259,6 +262,7 @@ function renderCustomerDetail(id, visits, token, devices) {
     theme.href = "#" + encodeURIComponent(visit.lesson.theme);
     row.append(theme);
     row.append(node("small", "", visit.status === "cancelled" ? "キャンセル" : when));
+    if (visit.note) row.append(node("span", "visit-note", `ひとこと：${visit.note}`)); // v0.27
     table.append(row);
   }
   if (!visits.length) table.append(node("li", "hint", "まだ参加の記録はありません"));
@@ -276,7 +280,7 @@ function renderCustomerDetail(id, visits, token, devices) {
   back.href = "#customers";
   const row = node("div", "row");
   row.append(edit, remove);
-  customerBox.replaceChildren(back, title, line, phone, summary, memo, myPageBox(customer, token, devices), node("h3", "", "参加の履歴"), table, row);
+  customerBox.replaceChildren(back, title, line, phone, from, summary, memo, myPageBox(customer, token, devices), node("h3", "", "参加の履歴"), table, row);
 }
 
 function openCustomer(customer) {
@@ -286,6 +290,7 @@ function openCustomer(customer) {
   customerForm.elements.memo.value = customer?.memo ?? "";
   customerForm.elements.line_name.value = customer?.line_name ?? "";
   customerForm.elements.phone4.value = customer?.phone4 ?? "";
+  customerForm.elements.referrer.value = customer?.referrer ?? "";
   document.getElementById("customer-title").textContent = customer ? "お客様の情報" : "お客様を登録";
   customerDialog.querySelector(".dialog-note").textContent = "";
   customerDialog.showModal();
@@ -299,12 +304,13 @@ customerForm.addEventListener("submit", async (event) => {
   const memo = customerForm.elements.memo.value.trim();
   const line_name = customerForm.elements.line_name.value.trim();
   const phone4 = customerForm.elements.phone4.value.trim();
+  const referrer = customerForm.elements.referrer.value.trim();
   if (!name) return say("お名前を入力してください");
   const twin = customersNow.find((customer) => sameName(customer.name, name) && customer.id !== editingCustomerId);
   if (twin && !confirm(`「${name}」さんは、すでにお客様一覧にいます。別の方として登録しますか？`)) return;
   const ok = editingCustomerId
-    ? await save(`customers?id=eq.${editingCustomerId}`, "PATCH", { name, memo, line_name, phone4 })
-    : await save("customers", "POST", { name, memo, line_name, phone4 });
+    ? await save(`customers?id=eq.${editingCustomerId}`, "PATCH", { name, memo, line_name, phone4, referrer })
+    : await save("customers", "POST", { name, memo, line_name, phone4, referrer });
   if (ok) customerDialog.close();
 });
 document.getElementById("customer-cancel").addEventListener("click", () => {

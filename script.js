@@ -368,7 +368,7 @@ function flattenLesson(lesson) {
 
 async function loadCustomers() {
   try {
-    const res = await api("/rest/v1/customers?select=id,name,memo,line_name,phone4&order=name");
+    const res = await api("/rest/v1/customers?select=id,name,memo,line_name,phone4,heard,referrer&order=name");
     return res.ok ? await res.json() : [];
   } catch (error) {
     console.error(error);

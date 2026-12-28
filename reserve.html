@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.26">
+<link rel="stylesheet" href="style.css?v=0.27">
 </head>
 <body class="public">
 <header class="site-header">
@@ -32,9 +32,23 @@
   <p><label>電話番号の下4桁<input id="phone4" class="phone4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="1234" aria-describedby="phone4-error"></label></p>
   <p class="field-error" id="phone4-error" aria-live="polite"></p>
   <p><label><span>LINEの表示名<span class="optional">お名前と違うときだけ</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+  <fieldset class="choices" id="heard-box">
+    <legend>この教室をどこでお知りになりましたか<span class="optional">いくつでも</span></legend>
+    <label class="check"><input type="checkbox" name="heard" value="参加したことがある"> 以前に参加したことがある</label>
+    <label class="check"><input type="checkbox" name="heard" value="友人・知人の紹介"> 友人・知人の紹介</label>
+    <label class="check"><input type="checkbox" name="heard" value="先生の知り合い"> 先生の知り合い</label>
+    <label class="check"><input type="checkbox" name="heard" value="Instagram"> Instagram</label>
+    <label class="check"><input type="checkbox" name="heard" value="その他"> その他</label>
+    <p class="field-error" id="heard-error" aria-live="polite"></p>
+  </fieldset>
+  <div id="referrer-box" class="referrer-box" hidden>
+    <p><label><span id="referrer-label">ご紹介者のお名前</span><input id="referrer" maxlength="60" autocomplete="off" aria-describedby="referrer-help referrer-error"></label></p>
+    <p class="hint" id="referrer-help"></p>
+    <p class="field-error" id="referrer-error" aria-live="polite"></p>
   </div>
-  <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="アレルギーなど、事前に伝えたいこと"></label></p>
-  <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>電話番号の下4桁は、同じお名前の方と区別するために使います。<br>いただいた内容は、レッスンの受付と準備だけに使います。</p>
+  </div>
+  <p><label><span>ひとこと<span class="optional">任意</span></span><small class="field-help">アレルギーや苦手な食材など、事前に伝えておきたいことをお書きください。</small><textarea id="note" rows="2" maxlength="100" placeholder="例：えびのアレルギーがあります"></textarea></label></p>
+  <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>電話番号の下4桁は、同じお名前の方と区別するために使います。<br>ご紹介者のお名前は、先生がつながりを確かめるために使います。<br>いただいた内容は、レッスンの受付と準備だけに使います。</p>
   <button id="next">入力内容を確認する</button>
 </form>
 
@@ -82,8 +96,8 @@
   <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
 </nav>
 
-<script src="seats.js?v=0.26"></script>
-<script src="mine.js?v=0.26"></script>
+<script src="seats.js?v=0.27"></script>
+<script src="mine.js?v=0.27"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const theme = new URLSearchParams(location.search).get("theme");
@@ -168,6 +182,29 @@ function update() {
 $("name").addEventListener("input", () => ($("name-error").textContent = ""));
 $("phone4").addEventListener("input", () => ($("phone4-error").textContent = ""));
 
+// v0.27：どこで知ったか。参加したことのある方以外には、ご紹介者（または先生とのつながり）を聞く
+const heard = () => [...document.querySelectorAll('[name="heard"]:checked')].map((box) => box.value);
+const needsReferrer = () => heard().length > 0 && !heard().includes("参加したことがある");
+function referrerWords() {
+  const kinds = heard();
+  if (kinds.includes("友人・知人の紹介")) return { label: "ご紹介者のお名前", example: "例：〇〇様", help: "" };
+  if (kinds.includes("先生の知り合い")) return { label: "先生とのつながり", example: "例：〇〇の会でご一緒しました", help: "" };
+  return { label: "ご紹介者、または先生とのつながり", example: "例：〇〇様",
+    help: "ご紹介、または先生とお会いしたことのある方限定の教室です。どちらもない方は、お申し込みの前にLINEでご相談ください。" };
+}
+function drawReferrer() {
+  $("heard-error").textContent = "";
+  $("referrer-error").textContent = "";
+  $("referrer-box").hidden = !needsReferrer();
+  const words = referrerWords();
+  $("referrer-label").textContent = words.label;
+  $("referrer").placeholder = words.example;
+  $("referrer-help").textContent = words.help;
+  $("referrer-help").hidden = !words.help;
+}
+for (const box of document.querySelectorAll('[name="heard"]')) box.addEventListener("change", drawReferrer);
+$("referrer").addEventListener("input", () => ($("referrer-error").textContent = ""));
+
 // 入力のチェック → 確認画面へ
 $("request").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -177,6 +214,8 @@ $("request").addEventListener("submit", (event) => {
   if (!name) { $("name-error").textContent = "お名前を入力してください"; ok = false; }
   else if (name.length < 2) { $("name-error").textContent = "お名前が短すぎるようです。フルネームで入力してください"; ok = false; }
   if (!member && !phoneDigits($("phone4").value)) { $("phone4-error").textContent = "電話番号の最後の4つの数字を入れてください"; ok = false; }
+  if (!member && !heard().length) { $("heard-error").textContent = "あてはまるものを選んでください"; ok = false; }
+  if (!member && needsReferrer() && !$("referrer").value.trim()) { $("referrer-error").textContent = `${referrerWords().label}を入れてください`; ok = false; }
   if (!ok) return document.querySelector(".field-error:not(:empty)").scrollIntoView({ block: "center" });
   const rows = [
     ["参加できる日", picked().map((l) => dayLabel(l.date) + (theme ? "" : ` ${l.theme}`)).join("\n")],
@@ -184,6 +223,8 @@ $("request").addEventListener("submit", (event) => {
     ["お名前", name],
     ...(member ? [] : [["電話番号の下4桁", phoneDigits($("phone4").value)]]),
     ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
+    ...(member ? [] : [["きっかけ", heard().join("\n")]]),
+    ...(!member && needsReferrer() ? [[referrerWords().label.replace("、または", "・"), $("referrer").value.trim()]] : []),
     ["ひとこと", $("note").value.trim() || "なし"],
   ];
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => {
@@ -211,6 +252,7 @@ $("send").addEventListener("click", async () => {
       const token = await callOpen("apply_lessons", {
         p_name: $("name").value.trim(), p_phone4: phoneDigits($("phone4").value), p_line: $("line-name").value.trim(),
         p_lessons: picked().map((l) => l.id), p_want_all: wantAll, p_note: $("note").value.trim(),
+        p_heard: heard(), p_referrer: needsReferrer() ? $("referrer").value.trim() : "",
       });
       if (forOther) {
         $("done-hint").textContent = "もう一度送る必要はありません。";
