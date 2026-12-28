@@ -1358,3 +1358,15 @@ dialog h2, .sheet-title { text-wrap: balance; }
 .visit-note { grid-column: 1 / -1; flex-basis: 100%; color: var(--stone); font-size: 0.8125rem; }
 #heard-box legend { line-height: 1.8; }
 textarea::placeholder { color: #b3aaa2; }
+.optional { display: inline-block; white-space: nowrap; }
+
+/* ---------- v0.28：共通の内容と、日ごとの内容を分ける ---------- */
+.form-part { display: grid; gap: 14px; margin: 0; padding: 0 0 6px; border: 0; }
+.form-part + .form-part { padding-top: 18px; border-top: 1px solid var(--line); }
+.form-part legend { float: left; width: 100%; padding: 0; color: var(--cobalt); font-weight: 700; }
+.form-part p { margin: 0; }
+.agenda-time { margin: 0; color: var(--stone); font-size: 0.875rem; }
+.date-choice .when { display: grid; }
+.date-choice .when em { color: var(--stone); font-size: 0.8125rem; font-style: normal; }
+.date-choice small { flex-shrink: 0; }
+.form-part .hint { color: var(--stone); font-size: 0.8125rem; }

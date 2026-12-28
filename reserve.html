@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.27">
+<link rel="stylesheet" href="style.css?v=0.28">
 </head>
 <body class="public">
 <header class="site-header">
@@ -96,8 +96,8 @@
   <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
 </nav>
 
-<script src="seats.js?v=0.27"></script>
-<script src="mine.js?v=0.27"></script>
+<script src="seats.js?v=0.28"></script>
+<script src="mine.js?v=0.28"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const theme = new URLSearchParams(location.search).get("theme");
@@ -110,6 +110,7 @@ const dayLabel = (text) => {
   const [y, m, d] = text.split("-").map(Number);
   return `${m}月${d}日（${"日月火水木金土"[new Date(y, m - 1, d).getDay()]}）`;
 };
+const timeLabel = (l) => `${l.start.slice(0, 5)}\u2060〜\u2060${l.end.slice(0, 5)}`; // \u2060：途中で改行しない印
 let lessons = [];
 // v0.24：専用リンクを開いたことのある方は、お名前の入力を省く
 let member = null;
@@ -153,13 +154,15 @@ async function load() {
       box.disabled = left <= 0;
       box.addEventListener("change", update);
       const text = document.createElement("span");
-      text.textContent = `${dayLabel(l.date)}${theme ? "" : "　" + l.theme}`;
+      text.className = "when";
+      text.append(`${dayLabel(l.date)}${theme ? "" : "　" + l.theme}`, Object.assign(document.createElement("em"), { textContent: timeLabel(l) }));
       const seats = document.createElement("small");
       seats.textContent = left <= 0 ? "満席" : `残席${left}名`;
       label.append(box, text, seats);
       return label;
     });
     $("dates").replaceChildren(...boxes);
+    if (theme && lessons.length) $("theme-name").textContent = `${theme}　${lessons[0].fee.toLocaleString()}円`;
     const open = lessons.some((l) => l.booked < l.capacity);
     if (open) $("dates").append(seatsNote());
     if (!open) {
@@ -218,7 +221,8 @@ $("request").addEventListener("submit", (event) => {
   if (!member && needsReferrer() && !$("referrer").value.trim()) { $("referrer-error").textContent = `${referrerWords().label}を入れてください`; ok = false; }
   if (!ok) return document.querySelector(".field-error:not(:empty)").scrollIntoView({ block: "center" });
   const rows = [
-    ["参加できる日", picked().map((l) => dayLabel(l.date) + (theme ? "" : ` ${l.theme}`)).join("\n")],
+    ["参加できる日", picked().map((l) => `${dayLabel(l.date)} ${timeLabel(l)}` + (theme ? "" : ` ${l.theme}`)).join("\n")],
+    ["料金", [...new Set(picked().map((l) => `${l.fee.toLocaleString()}円`))].join("、") + (picked().length > 1 ? "（1日あたり）" : "")],
     ...(picked().length > 1 ? [["希望", document.querySelector('[name="mode"]:checked').value === "all" ? "選んだ日すべてに参加したい" : "どれか1日に参加できればよい"]] : []),
     ["お名前", name],
     ...(member ? [] : [["電話番号の下4桁", phoneDigits($("phone4").value)]]),

@@ -161,7 +161,7 @@ async function showLessons() {
   try {
     // お客様は通行証なし（表示中の予定だけ届く）。管理者は通行証付き（非表示の予定も届く）
     // v0.17：テーマの名前・説明・写真は themes の表から一緒に受け取る
-    const query = "/rest/v1/lessons?select=*,themes(id,name,description,details,photo,theme_photos(id,url,sort_order))&order=date";
+    const query = "/rest/v1/lessons?select=*,themes(id,name,description,details,photo,fee,theme_photos(id,url,sort_order))&order=date";
     const res = accessToken
       ? await api(query)
       : await fetch(`${SUPABASE_URL}${query}`, { headers: { apikey: SUPABASE_KEY } });
@@ -303,7 +303,7 @@ function showAgenda(coming, people) {
       make("strong", "day", dayLabel(lesson.date)),
       make("span", left <= 0 ? "seats full" : left <= 2 ? "seats few" : "seats", `${lesson.booked}/${lesson.capacity}名${left <= 0 ? "・満席" : ""}`)
     );
-    card.append(head, make("p", "agenda-theme", lesson.theme));
+    card.append(head, make("p", "agenda-theme", lesson.theme), make("p", "agenda-time", timeLabel(lesson)));
     if (lesson.is_public === false) card.append(make("span", "secret", "ページに載せていません"));
     const who = make("p", "who-comes");
     for (const person of mine.filter((person) => !isUnnamed(person))) {
@@ -361,6 +361,7 @@ function flattenLesson(lesson) {
     theme: theme.name,
     description: theme.description,
     details: theme.details ?? "",
+    themeFee: theme.fee ?? rest.fee, // v0.28：料金はテーマで1つ。lesson.fee は、その日の料金の控え
     photos,
     photo: photos[0]?.url ?? null,
   };
@@ -441,11 +442,10 @@ function themeCard(theme, dates, people, isAdmin) {
   title.textContent = theme;
   stage.append(photo, title);
 
-  // 時間と料金が候補日すべてで同じなら、1回だけ書く
-  const same = dates.every((lesson) => timeAndFee(lesson) === timeAndFee(dates[0]));
+  // v0.28：料金は見出しに1回だけ。時間と定員は日ごとに書く
   const meta = document.createElement("p");
   meta.className = "meta";
-  meta.textContent = monthLabel(dates) + (same ? `　${timeAndFee(dates[0])}` : "");
+  meta.textContent = `${monthLabel(dates)}　${dates[0].themeFee.toLocaleString()}円`;
 
   const days = document.createElement("ul");
   days.className = "dates";
@@ -469,12 +469,10 @@ function themeCard(theme, dates, people, isAdmin) {
       day.append(badge);
     }
 
-    if (!same) {
-      const each = document.createElement("span");
-      each.className = "each";
-      each.textContent = timeAndFee(lesson);
-      row.append(each);
-    }
+    const each = document.createElement("span");
+    each.className = "each";
+    each.textContent = `${timeLabel(lesson)}・定員${lesson.capacity}名`;
+    row.append(each);
     if (isAdmin) row.append(dateTools(lesson, people));
     days.append(row);
   }
@@ -734,6 +732,10 @@ function dateTools(lesson, people) {
 }
 
 // ===== 表示用の小さな部品（v0.9） =====
+// "11:30:00" → "11:30〜14:30"
+function timeLabel(lesson) {
+  return `${lesson.start.slice(0, 5)}〜${lesson.end.slice(0, 5)}`;
+}
 // "11:30:00" → "11:30〜14:30　7,700円"
 function timeAndFee(lesson) {
   return `${lesson.start.slice(0, 5)}〜${lesson.end.slice(0, 5)}　${lesson.fee.toLocaleString()}円`;
@@ -838,6 +840,13 @@ function checkLesson(data) {
     const near = others.find((lesson) => lesson.theme.replace(/\s/g, "") === data.theme.replace(/\s/g, ""));
     warns.push(near ? `「${near.theme}」と似たテーマ名です。表記をそろえると一覧でまとまります` : "新しいテーマとして登録されます");
   }
+  // v0.28：料金を変えると、同じテーマのこれからの日程すべてに反映される
+  const dated = lessonsNow.filter((lesson) => lesson.theme === data.theme && lesson.date >= today());
+  if (dated.length && data.fee !== dated[0].themeFee) {
+    const booked = dated.reduce((sum, lesson) => sum + lesson.booked, 0);
+    warns.push(`料金が${dated[0].themeFee.toLocaleString()}円から${data.fee.toLocaleString()}円に変わります。これからの${dated.length}日すべてに反映されます`
+      + (booked ? `（ご予約済みの${booked}名にもお知らせが必要です）` : ""));
+  }
   if (data.capacity > 12) warns.push(`定員が${data.capacity}名です。数字を確かめてください`);
   if (data.fee === 0) warns.push("料金が0円です");
   if (data.fee > 30000) warns.push(`料金が${data.fee.toLocaleString()}円です。数字を確かめてください`);
@@ -858,7 +867,7 @@ add.addEventListener("submit", async (event) => {
   addSubmit.disabled = true;
   let themeId;
   try {
-    themeId = await themeIdFor(data.theme, data.description.trim(), (data.details ?? "").trim(), loadedTheme === data.theme);
+    themeId = await themeIdFor(data.theme, data.description.trim(), (data.details ?? "").trim(), loadedTheme === data.theme, data.fee);
   } catch (error) {
     console.error(error);
     addSubmit.disabled = false;
@@ -867,6 +876,7 @@ add.addEventListener("submit", async (event) => {
   delete data.theme;
   delete data.description;
   delete data.details;
+  delete data.fee; // 料金はテーマから写される（データベース側の決まり）
   data.theme_id = themeId;
   delete data.is_public;
   if (hasVisibility()) data.is_public = add.elements.is_public.checked;
@@ -884,8 +894,8 @@ add.addEventListener("submit", async (event) => {
 
 // v0.17：テーマ名からテーマを探し、なければ作る。説明が変わっていれば書き換える
 // allowEmpty：今の説明・詳細が入力欄に出ていた場合だけ、空にする変更も受け付ける
-async function themeIdFor(name, description, details = "", allowEmpty = false) {
-  const res = await api(`/rest/v1/themes?select=id,description,details&name=eq.${encodeURIComponent(name)}`);
+async function themeIdFor(name, description, details = "", allowEmpty = false, fee = null) {
+  const res = await api(`/rest/v1/themes?select=id,description,details,fee&name=eq.${encodeURIComponent(name)}`);
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   const found = (await res.json())[0];
   if (found) {
@@ -893,6 +903,7 @@ async function themeIdFor(name, description, details = "", allowEmpty = false) {
     const change = {};
     if ((description || allowEmpty) && description !== found.description) change.description = description;
     if ((details || allowEmpty) && details !== found.details) change.details = details;
+    if (fee !== null && fee !== found.fee) change.fee = fee;
     if (Object.keys(change).length) {
       const patch = await api(`/rest/v1/themes?id=eq.${found.id}`, {
         method: "PATCH",
@@ -902,7 +913,7 @@ async function themeIdFor(name, description, details = "", allowEmpty = false) {
     }
     return found.id;
   }
-  const created = await api("/rest/v1/themes", { method: "POST", body: JSON.stringify({ name, description, details }) });
+  const created = await api("/rest/v1/themes", { method: "POST", body: JSON.stringify({ name, description, details, ...(fee === null ? {} : { fee }) }) });
   if (!created.ok) throw new Error(`${created.status} ${await created.text()}`);
   return (await created.json())[0].id;
 }
@@ -912,11 +923,13 @@ let loadedTheme = null;
 function fillTheme(lesson) {
   add.elements.description.value = lesson.description ?? "";
   add.elements.details.value = lesson.details ?? "";
+  add.elements.fee.value = lesson.themeFee;
   loadedTheme = lesson.theme;
 }
 // 追加のときに今あるテーマを選んだら、説明・詳細も出す（書きかけがあるときは上書きしない）
 add.elements.theme.addEventListener("change", () => {
   const known = lessonsNow.find((lesson) => lesson.theme === add.elements.theme.value.trim());
+  if (known) add.elements.fee.value = known.themeFee; // 料金はテーマで決まっている
   if (known && !add.elements.description.value.trim() && !add.elements.details.value.trim()) fillTheme(known);
 });
 
@@ -929,12 +942,12 @@ function startEdit(lesson) {
   add.elements.capacity.min = Math.max(lesson.booked, 1); // 定員は申込数より少なくできない
   add.elements.start.value = lesson.start.slice(0, 5); // "11:30:00" でも "11:30" にそろえる
   add.elements.end.value = lesson.end.slice(0, 5);
-  add.elements.fee.value = lesson.fee;
   add.elements.is_public.checked = lesson.is_public !== false;
   fillTheme(lesson);
   addTitle.textContent = `予定を編集（${dayLabel(lesson.date)}）`;
   document.getElementById("extra-dates").replaceChildren();
   document.getElementById("add-date").hidden = true; // 編集は1日ずつ
+  document.getElementById("same-time").hidden = true;
   addSubmit.textContent = "更新する";
   openDialog(addDialog);
   add.elements.theme.focus();
@@ -947,6 +960,7 @@ function stopEdit() {
   add.reset();
   document.getElementById("extra-dates").replaceChildren();
   document.getElementById("add-date").hidden = false;
+  document.getElementById("same-time").hidden = false;
   add.elements.capacity.min = 1;
   addTitle.textContent = "予定を追加";
   addSubmit.textContent = "追加する";
@@ -1019,7 +1033,7 @@ document.getElementById("add-date").addEventListener("click", () => {
   input.focus();
 });
 
-// v0.21：テーマのページから、同じテーマの日程を足す（テーマ名・時間・定員・料金を引き継ぐ）
+// v0.21：テーマのページから、同じテーマの日程を足す（テーマの内容と、時間・定員を引き継ぐ）
 function openAddForTheme(lesson) {
   stopEdit();
   add.elements.theme.value = lesson.theme;
@@ -1027,7 +1041,6 @@ function openAddForTheme(lesson) {
   add.elements.start.value = lesson.start.slice(0, 5);
   add.elements.end.value = lesson.end.slice(0, 5);
   add.elements.capacity.value = lesson.capacity;
-  add.elements.fee.value = lesson.fee;
   addTitle.textContent = `「${lesson.theme}」に日程を追加`;
   openDialog(addDialog);
   add.elements.date.focus();
@@ -1036,7 +1049,7 @@ function openAddForTheme(lesson) {
 document.getElementById("add-open").addEventListener("click", () => {
   stopEdit();
   openDialog(addDialog);
-  add.elements.date.focus();
+  add.elements.theme.focus();
 });
 
 function openPerson(lesson, placeholder = null) {

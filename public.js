@@ -15,8 +15,8 @@ function dayLabel(text) {
 }
 
 // "11:30:00" → "11:30〜14:30　7,700円"
-function timeAndFee(lesson) {
-  return `${lesson.start.slice(0, 5)}〜${lesson.end.slice(0, 5)}　${lesson.fee.toLocaleString()}円`;
+function timeLabel(lesson) {
+  return `${lesson.start.slice(0, 5)}〜${lesson.end.slice(0, 5)}`;
 }
 
 // 候補日の月を並べる。例："2027年1月・2月"
@@ -61,8 +61,8 @@ function themeCard(theme, dates) {
   }
   stage.append(photo, el("h2", "title", theme));
 
-  const same = dates.every((lesson) => timeAndFee(lesson) === timeAndFee(info));
-  item.append(stage, el("p", "meta", monthLabel(dates) + (same ? `　${timeAndFee(info)}` : "")));
+  // v0.28：料金は見出しに1回だけ。時間と定員は日ごとに書く
+  item.append(stage, el("p", "meta", `${monthLabel(dates)}　${info.fee.toLocaleString()}円`));
   if (info.description) item.append(el("p", "desc", info.description));
   if (info.details) {
     const more = el("div", "details");
@@ -78,7 +78,7 @@ function themeCard(theme, dates) {
       el("span", "day", dayLabel(lesson.date)),
       el("span", left <= 0 ? "seats full" : left <= 2 ? "seats few" : "seats", left <= 0 ? "満席" : `残席${left}名`)
     );
-    if (!same) row.append(el("span", "each", timeAndFee(lesson)));
+    row.append(el("span", "each", `${timeLabel(lesson)}・定員${lesson.capacity}名`));
     days.append(row);
   }
   item.append(days);
