@@ -16,6 +16,16 @@ strong{display:block;color:#9c4f37}
 <h1>紅茶レッスン日程</h1>
 <p>これは練習用の仮データです。実際の日程や料金ではありません。</p>
 <ul id="list"></ul>
+<details>
+  <summary>管理者ログイン</summary>
+  <form id="login">
+    <p><label>メール <input id="email" type="email" required autocomplete="username"></label></p>
+    <p><label>パスワード <input id="password" type="password" required autocomplete="current-password"></label></p>
+    <button>ログイン</button>
+  </form>
+  <button id="logout" hidden>ログアウト</button>
+  <p id="message" role="status"></p>
+</details>
 <script src="script.js"></script>
 </body>
 </html>
