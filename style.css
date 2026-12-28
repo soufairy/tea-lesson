@@ -1,59 +1,149 @@
-/* v0.11：見た目はこのファイルにまとめる
-   色の考え方：アフタヌーンティーのうつわ（白い磁器に青い絵付け）。残席が少ない日だけ紅茶の色で目立たせる */
+/* v0.15：見た目はこのファイルにまとめる
+   テーマ：Mallow Garden（横浜山手のTea & Flower Salon）
+   マロウの花の藤色、くすみピンクのバラ、白いレースのカーテン、クリスタルのグラス、葉のセージグリーン
+   （変数名は前のままにして、色の値だけを入れ替えた） */
 :root {
-  --porcelain: #fbfcfd; /* 磁器の白：背景 */
-  --cobalt: #1f3a7a;    /* 絵付けの青：見出し、ボタン */
-  --ink: #1e2233;       /* 濃紺：本文 */
-  --mist: #e7ecf6;      /* 淡い青：罫線、管理者の欄 */
-  --amber: #a15510;     /* 紅茶色：残席わずか */
-  --stone: #6f7589;     /* 灰：補足、満席 */
-  --mincho: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
-  --gothic: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --cloth: #faf6f3;      /* レースのような生成り：背景 */
+  --paper: #ffffff;      /* 磁器の白：カード */
+  --cobalt: #7a5a86;     /* マロウの藤色：見出し、主なボタン */
+  --cobalt-deep: #5c4166;
+  --sky: #f3edf5;        /* 淡い藤色：残席の札、管理者の欄 */
+  --ink: #3a3238;        /* 本文 */
+  --line: #eadfe2;       /* 罫線 */
+  --amber: #b0506c;      /* くすみローズ：残席わずか、強調 */
+  --amber-soft: #fbedf0;
+  --sage: #7d9a82;       /* 葉の緑：小さな飾り */
+  --gold: #c2a36b;       /* 金の縁取り */
+  --stone: #857a80;      /* 補足、満席 */
+  --shadow: 0 1px 2px rgba(43, 40, 48, 0.04), 0 10px 30px rgba(43, 40, 48, 0.06);
+  --script: "Cormorant Garamond", "Times New Roman", serif;
+  --mincho: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --gothic: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", sans-serif;
 }
 
+* { box-sizing: border-box; }
+[hidden] { display: none !important; } /* 見た目の指定より「隠す」を優先 */
 body {
   max-width: 30rem;
   margin: 0 auto;
-  padding: 0 16px 96px;
-  background: var(--porcelain);
+  padding: 0 18px 110px;
+  background: var(--cloth);
   color: var(--ink);
   font-family: var(--gothic);
-  line-height: 1.7;
+  line-height: 1.75;
   -webkit-text-size-adjust: 100%;
 }
-
-:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+a { color: var(--cobalt); }
+:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 3px; }
 
 .demo {
-  margin: 0 -16px;
-  padding: 6px 16px;
-  background: var(--mist);
-  color: var(--stone);
+  margin: 0 -18px;
+  padding: 7px 18px;
+  background: var(--sky);
+  color: var(--cobalt);
   font-size: 0.8125rem;
+  text-align: center;
 }
 
 /* ---- いちばん上 ---- */
-.top { padding: 40px 0 8px; }
+.top { padding: 52px 0 12px; text-align: center; }
+.top::before {
+  content: "Mallow Garden";
+  display: block;
+  margin-bottom: 2px;
+  color: var(--cobalt);
+  font-family: var(--script);
+  font-size: 1.75rem;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.top::after {
+  content: "Tea & Flower Salon ・ Yokohama Yamate";
+  display: block;
+  order: -1;
+  margin: -14px 0 0;
+  color: var(--stone);
+  font-family: var(--script);
+  font-size: 0.875rem;
+  letter-spacing: 0.18em;
+}
+.top { display: flex; flex-direction: column; }
+.top::before { order: -2; }
+.top::after { margin: 0 0 18px; }
 .top h1 {
   margin: 0;
-  padding-bottom: 14px;
-  border-bottom: 3px double var(--cobalt); /* うつわの縁の二重線 */
   color: var(--cobalt);
   font-family: var(--mincho);
   font-size: 1.75rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
+  line-height: 1.45;
+}
+.top h1::after { /* 金の細い線に、小さな葉の飾り */
+  content: "❦";
+  display: block;
+  width: 140px;
+  margin: 14px auto 0;
+  background: linear-gradient(var(--gold), var(--gold)) left 50% / 50px 1px no-repeat,
+              linear-gradient(var(--gold), var(--gold)) right 50% / 50px 1px no-repeat;
+  color: var(--sage);
+  font-size: 1rem;
   line-height: 1.4;
 }
-.top p { margin: 14px 0 0; color: var(--stone); font-size: 0.9375rem; }
+.top p { margin: 16px 0 0; color: var(--stone); font-size: 0.9375rem; }
+
+/* ---- テーマの一覧（pages.js が作る） ---- */
+nav { display: grid; gap: 14px; margin: 28px 0; }
+nav .card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px;
+  background: var(--paper);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  color: var(--cobalt);
+  font-family: var(--mincho);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  text-decoration: none;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+nav .card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(43, 40, 48, 0.05), 0 16px 36px rgba(43, 40, 48, 0.1); }
+nav .card::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 6px 0 auto;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+nav img { flex: none; width: 76px; height: 100px; border-radius: 10px; object-fit: cover; }
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 24px 0 4px;
+  color: var(--cobalt);
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
 
 /* ---- レッスン（テーマごと） ---- */
 #list { list-style: none; margin: 0; padding: 0; }
-.lesson { padding: 44px 0 40px; border-bottom: 1px solid var(--mist); }
-.lesson:last-child { border-bottom: 0; }
-
-/* 写真（縦3:4）と、その下に横書きのテーマ名 */
-.photo { aspect-ratio: 3 / 4; overflow: hidden; background: var(--mist); }
+.lesson {
+  margin: 20px 0;
+  padding: 16px 16px 22px;
+  background: var(--paper);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+.photo { aspect-ratio: 3 / 4; overflow: hidden; border-radius: 14px; background: var(--sky); }
 .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .no-photo {
   display: grid;
@@ -64,92 +154,332 @@ body {
   color: var(--cobalt);
   font-family: var(--mincho);
   font-size: 0.875rem;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
 }
 .no-photo svg { width: 96px; height: 96px; }
 .lesson .title {
-  margin: 18px 0 0;
+  margin: 20px 4px 0;
   color: var(--cobalt);
   font-family: var(--mincho);
   font-size: 1.5rem;
   font-weight: 600;
   letter-spacing: 0.08em;
-  line-height: 1.45;
+  line-height: 1.5;
 }
+.meta { margin: 4px 4px 10px; color: var(--stone); font-size: 0.875rem; }
 
-.meta { margin: 6px 0 4px; color: var(--stone); font-size: 0.875rem; }
-
-/* 候補日 */
-.dates { list-style: none; margin: 0; padding: 0; }
+/* 候補日：残席は小さな札で見せる */
+.dates { list-style: none; margin: 0; padding: 0 4px; }
 .dates > li {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 12px;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--mist);
+  align-items: center;
+  gap: 6px 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
 }
 .day { font-family: var(--mincho); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
-.seats { font-size: 0.9375rem; color: var(--cobalt); }
-.seats.few { color: var(--amber); font-weight: 600; }
-.seats.full { color: var(--stone); }
+.seats {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--sky);
+  color: var(--cobalt);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.seats.few { background: var(--amber-soft); color: var(--amber); font-weight: 700; }
+.seats.full { background: #f1ecee; color: var(--stone); }
 .each { flex-basis: 100%; color: var(--stone); font-size: 0.8125rem; }
 
+/* 申込のボタン（いちばん目立たせる） */
 .apply {
-  display: block;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
   margin-top: 20px;
-  padding: 14px;
+  padding: 0 24px;
+  border-radius: 999px;
   background: var(--cobalt);
   color: #fff;
   font-family: var(--mincho);
   font-size: 1.0625rem;
-  letter-spacing: 0.1em;
-  text-align: center;
+  font-weight: 600;
+  letter-spacing: 0.12em;
   text-decoration: none;
+  box-shadow: 0 6px 16px rgba(122, 90, 134, 0.28);
+  transition: background 0.15s, transform 0.15s;
 }
+.apply::after { content: "→"; font-family: var(--gothic); }
+.apply:hover { background: var(--cobalt-deep); transform: translateY(-1px); }
+.apply.closed { background: #f1ecee; color: var(--stone); box-shadow: none; }
+.apply.closed::after { content: none; }
+
+/* ---- 入力欄とボタン（ここで全部そろえる） ---- */
+label { display: grid; gap: 6px; color: var(--stone); font-size: 0.875rem; }
+input, select, textarea, button { font: inherit; }
+input, select, textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem; /* 16px未満だとiPhoneで画面が勝手に拡大される */
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--cobalt);
+  box-shadow: 0 0 0 4px rgba(122, 90, 134, 0.16);
+}
+input::placeholder { color: #b0a99d; }
+textarea { min-height: 0; margin-top: 12px; line-height: 1.7; }
+
+button {
+  min-height: 44px; /* 指で押しやすい大きさ */
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--cobalt);
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+button:hover:not(:disabled) { background: var(--sky); border-color: #e0d3e6; }
+/* 送信ボタン（フォームの決定）は青く塗る */
+form > button:not([type="button"]), #login button, #notice-make {
+  min-height: 50px;
+  padding: 0 28px;
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #fff;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+form > button:not([type="button"]):hover:not(:disabled),
+#login button:hover:not(:disabled), #notice-make:hover:not(:disabled) {
+  background: var(--cobalt-deep);
+  border-color: var(--cobalt-deep);
+}
+button:disabled { cursor: default; opacity: 0.45; }
 
 /* ---- 管理者にだけ見える部分 ---- */
-.office, .tools, .photo-pick {
-  font-size: 0.875rem;
-}
 .office {
   margin: 24px 0;
-  padding: 16px;
-  background: var(--mist);
+  padding: 20px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font-size: 0.9375rem;
 }
-.office h2 { margin: 0 0 8px; font-size: 1rem; }
+.office h2 {
+  margin: 0 0 12px;
+  color: var(--cobalt);
+  font-family: var(--mincho);
+  font-size: 1.125rem;
+  letter-spacing: 0.06em;
+}
 .office p { margin: 6px 0; }
-.tools { flex-basis: 100%; margin-top: 6px; padding: 10px 12px; background: var(--mist); }
-.tools summary, #admin summary { cursor: pointer; padding: 6px 0; }
-.people { list-style: none; margin: 4px 0 8px; padding: 0; }
-.people li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; }
+.office p > button { margin-left: 4px; }
+#admin form { display: grid; gap: 14px; margin-top: 12px; }
+#admin form p { margin: 0; }
+#admin summary, .tools summary { cursor: pointer; list-style: none; }
+#admin summary { color: var(--cobalt); font-family: var(--mincho); font-weight: 600; text-align: center; }
+#admin summary::-webkit-details-marker, .tools summary::-webkit-details-marker { display: none; }
+#admin summary::after, .tools summary::after { content: " ＋"; color: var(--stone); }
+#admin[open] summary::after, .tools details[open] summary::after { content: " －"; }
+#logout { margin-top: 16px; width: 100%; }
+
+.tools {
+  flex-basis: 100%;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--sky);
+  font-size: 0.875rem;
+}
+.tools summary { padding: 4px 0; color: var(--cobalt); font-weight: 700; }
+.people { list-style: none; margin: 6px 0 10px; padding: 0; }
+.people li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #e0d3e6;
+}
 .people small { color: var(--stone); }
-.tools form { display: grid; gap: 6px; margin-bottom: 8px; }
-.row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.photo-pick { display: inline-flex; align-items: center; margin-top: 12px; padding: 0 12px; background: var(--mist); cursor: pointer; }
-#logout { margin-top: 16px; }
+.tools form { display: grid; gap: 8px; margin-bottom: 10px; }
+.tools input { min-height: 44px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.photo-pick {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border: 1px dashed var(--cobalt);
+  border-radius: 999px;
+  color: var(--cobalt);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
 
-button, input, textarea { font: inherit; color: inherit; }
-button, .photo-pick { min-height: 44px; } /* 指で押しやすい大きさ */
-button { min-width: 4rem; padding: 0 12px; border: 1px solid var(--cobalt); background: #fff; color: var(--cobalt); }
-button:disabled { border-color: var(--stone); color: var(--stone); opacity: 0.6; }
-input, textarea { box-sizing: border-box; max-width: 100%; padding: 8px; border: 1px solid var(--stone); background: #fff; }
-textarea { width: 100%; margin-top: 10px; }
+/* ---- 申込ページ（reserve.html） ---- */
+.sheet {
+  display: grid;
+  gap: 18px;
+  margin: 24px 0;
+  padding: 24px 20px;
+  border-radius: 22px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.sheet p { margin: 0; }
+.sheet .hint { color: var(--stone); font-size: 0.8125rem; }
+.sheet button { width: 100%; }
+.optional { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #f1ecee; font-size: 0.75rem; }
+#result:not(:empty) { padding: 14px 16px; border-radius: 14px; background: var(--sky); color: var(--cobalt); }
+.links { text-align: center; }
+.top .theme-name { margin-top: 18px; color: var(--cobalt); font-family: var(--mincho); font-size: 1.125rem; font-weight: 600; }
 
-.bottom { padding: 24px 0; color: var(--stone); text-align: center; }
+.bottom { padding: 28px 0; color: var(--stone); text-align: center; }
 
 /* 画面の下に出るお知らせ */
 #message:not(:empty) {
   position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: 12px;
+  left: 14px;
+  right: 14px;
+  bottom: 16px;
   max-width: 28rem;
   margin: 0 auto;
-  padding: 12px 16px;
+  padding: 13px 20px;
+  border-radius: 999px;
   background: var(--ink);
   color: #fff;
   font-size: 0.9375rem;
   text-align: center;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+
+/* ---- 管理者の操作ボタン ---- */
+.admin-bar { display: flex; gap: 10px; margin: 20px 0; }
+.admin-bar button {
+  flex: 1;
+  min-height: 50px;
+  border: 1.5px dashed var(--cobalt);
+  background: transparent;
+  font-weight: 700;
+}
+
+/* ---- モーダル（v0.14） ---- */
+dialog {
+  width: min(92vw, 28rem);
+  max-height: 90vh;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 24px 60px rgba(30, 30, 40, 0.25);
+}
+dialog::backdrop { background: rgba(30, 32, 44, 0.45); }
+dialog[open] { animation: rise 0.22s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+dialog form { display: grid; gap: 16px; padding: 26px 22px 22px; }
+dialog form p { margin: 0; }
+dialog h2 {
+  margin: 0 0 4px;
+  color: var(--cobalt);
+  font-family: var(--mincho);
+  font-size: 1.25rem;
+  letter-spacing: 0.06em;
+}
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dialog-note:empty { display: none; }
+.dialog-note { padding: 10px 14px; border-radius: 12px; background: var(--amber-soft); color: var(--amber); font-size: 0.875rem; }
+.dialog-actions { display: flex; gap: 10px; margin-top: 4px; }
+.dialog-actions button { flex: 1; min-height: 50px; }
+.dialog-actions button:not([type="button"]) {
+  border-color: var(--cobalt);
+  background: var(--cobalt);
+  color: #fff;
+  font-weight: 700;
+}
+.dialog-actions button:not([type="button"]):hover:not(:disabled) { background: var(--cobalt-deep); }
+
+/* スマホでは、画面の下からせり上がる形にする */
+@media (max-width: 560px) {
+  dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 24px 24px 0 0;
+  }
+  dialog form { padding-bottom: calc(22px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] { animation: none; }
+  nav .card, .apply { transition: none; }
+}
+
+/* ---- 過去のレッスンと非表示（v0.14） ---- */
+.past { background: transparent; box-shadow: none; border: 1px solid var(--line); }
+.past summary { color: var(--stone); font-family: var(--mincho); font-weight: 600; cursor: pointer; }
+.past-note { color: var(--stone); font-size: 0.8125rem; }
+#past-list { list-style: none; margin: 0; padding: 0; }
+#past-list .lesson { box-shadow: none; background: #fbf9f5; }
+#past-list .photo { display: none; } /* 振り返りは写真なしで短く */
+#past-list .title { margin-top: 0; font-size: 1.125rem; color: var(--stone); }
+.secret {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-family: var(--gothic);
+  font-size: 0.75rem;
+  vertical-align: middle;
+}
+.check { display: flex; align-items: center; gap: 10px; color: var(--ink); font-size: 0.9375rem; }
+.check input { width: 22px; min-height: 22px; height: 22px; accent-color: var(--cobalt); }
+
+/* ---- やること（v0.14） ---- */
+.todo { display: grid; gap: 8px; }
+.todo h2 { margin-bottom: 4px; }
+.task {
+  display: block;
+  margin: 0;
+  padding: 12px 14px 12px 16px;
+  border-left: 4px solid var(--line);
+  border-radius: 0 12px 12px 0;
+  background: #fbf9f5;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  text-decoration: none;
+}
+a.task::after { content: " ›"; color: var(--stone); }
+.task.level0 { border-left-color: var(--amber); background: var(--amber-soft); font-weight: 700; }
+.task.level1 { border-left-color: var(--cobalt); background: var(--sky); }
+.task.none { color: var(--stone); }
+
+/* ---- v0.15：Mallow Garden らしい仕上げ ---- */
+.lesson .photo { outline: 1px solid rgba(194, 163, 107, 0.45); outline-offset: 5px; }
+.lesson { padding-top: 22px; }
+nav .card { border: 1px solid #f0e6ea; }
+nav img { outline: 1px solid rgba(194, 163, 107, 0.45); outline-offset: 3px; }
+.demo { background: var(--sky); color: var(--cobalt); }
+.bottom::before {
+  content: "Mallow Garden";
+  display: block;
+  color: var(--cobalt);
+  font-family: var(--script);
+  font-size: 1.125rem;
+  font-style: italic;
 }

@@ -4,15 +4,11 @@ const lessonList = document.getElementById("list");
 const menu = document.createElement("nav");
 const back = document.createElement("a");
 back.href = "#";
+back.className = "back";
 back.textContent = "← テーマの一覧へ";
 lessonList.before(menu, back);
 
-const style = document.createElement("style");
-style.textContent = `
-nav .card{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--mist);color:var(--cobalt);font-family:var(--mincho);font-size:1.25rem;text-decoration:none}
-nav .card::after{content:"›";margin-left:auto}
-nav img{width:72px;height:96px;object-fit:cover}`;
-document.head.append(style);
+// 見た目は style.css にまとめた（v0.14）
 
 function showPage() {
   const items = [...lessonList.querySelectorAll(".lesson")];

@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>紅茶レッスンのご案内（仮）</title>
-<link rel="stylesheet" href="style.css?v=0.11">
+<title>紅茶レッスンのご案内｜Mallow Garden（仮）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css?v=0.15">
 </head>
 <body>
 <p class="demo">これは練習用の仮データです。実際の日程や料金ではありません。</p>
@@ -15,6 +18,7 @@
 </header>
 
 <!-- ここから下の2つは、ログイン中の管理者にだけ見える -->
+<section id="todo" class="office todo" hidden></section>
 <section id="sales" class="office" hidden></section>
 <section id="notice" class="office" hidden>
   <h2>LINE用の案内文</h2>
@@ -23,37 +27,73 @@
   <textarea id="notice-text" rows="14" readonly hidden></textarea>
 </section>
 
-<p><a class="apply" href="reserve.html">参加を希望する</a></p>
+<!-- 管理者にだけ見える操作ボタン -->
+<div id="admin-bar" class="admin-bar" hidden>
+  <button id="add-open" type="button">＋ 予定を追加</button>
+</div>
 <ul id="list"></ul>
+
+<!-- 管理者用：終わったレッスンは別の欄にまとめる -->
+<details id="past" class="office past" hidden>
+  <summary>過去のレッスン（振り返り）</summary>
+  <p class="past-note">終わったレッスンです。お客様には表示されません。</p>
+  <ul id="past-list"></ul>
+</details>
 
 <details id="admin" class="office">
   <summary>管理者ログイン</summary>
   <form id="login">
-    <p><label>メール <input id="email" type="email" required autocomplete="username"></label></p>
-    <p><label>パスワード <input id="password" type="password" required autocomplete="current-password"></label></p>
+    <p><label>メール<input id="email" type="email" required autocomplete="username"></label></p>
+    <p><label>パスワード<input id="password" type="password" required autocomplete="current-password"></label></p>
     <button>ログイン</button>
-  </form>
-  <form id="add" hidden>
-    <h2 id="add-title">予定を追加</h2>
-    <p><label>開催日 <input name="date" type="date" required></label></p>
-    <p><label>テーマ <input name="theme" required></label></p>
-    <p><label>定員 <input name="capacity" type="number" min="1" value="6" required></label></p>
-    <p><label>開始 <input name="start" type="time" value="10:00" required></label></p>
-    <p><label>終了 <input name="end" type="time" value="12:00" required></label></p>
-    <p><label>料金 <input name="fee" type="number" min="0" value="5000" required></label></p>
-    <button id="add-submit">追加する</button>
-    <button id="add-cancel" type="button" hidden>やめる</button>
   </form>
   <button id="logout" type="button" hidden>ログアウト</button>
 </details>
 
-<footer class="bottom"><small>v0.13</small></footer>
+<!-- 予定の追加・編集（モーダル） -->
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form id="add">
+    <h2 id="add-title">予定を追加</h2>
+    <p><label>開催日<input name="date" type="date" required></label></p>
+    <p><label>テーマ<input name="theme" required placeholder="例：台湾紅茶を愉しむお茶会"></label></p>
+    <div class="pair">
+      <label>開始<input name="start" type="time" value="10:00" required></label>
+      <label>終了<input name="end" type="time" value="12:00" required></label>
+    </div>
+    <div class="pair">
+      <label>定員（名）<input name="capacity" type="number" inputmode="numeric" min="1" value="6" required></label>
+      <label>料金（円）<input name="fee" type="number" inputmode="numeric" min="0" value="5000" required></label>
+    </div>
+    <label class="check" id="public-row"><input name="is_public" type="checkbox" checked> お客様のページに表示する</label>
+    <p class="dialog-note" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="add-cancel" type="button">やめる</button>
+      <button id="add-submit">追加する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 参加者の追加（モーダル） -->
+<dialog id="person-dialog" aria-labelledby="person-title">
+  <form id="person-form">
+    <h2 id="person-title">参加者を追加</h2>
+    <p><label>お名前<input name="name" required maxlength="40"></label></p>
+    <p><label>メモ（任意）<input name="note" maxlength="100" placeholder="アレルギー、初参加など"></label></p>
+    <p class="dialog-note" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="person-cancel" type="button">やめる</button>
+      <button>追加する</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="bottom"><small>v0.15</small></footer>
 
 <!-- 操作の結果を画面の下に数秒だけ出す場所 -->
 <p id="message" role="status"></p>
 
-<script src="script.js?v=0.11"></script>
+<script src="script.js?v=0.14"></script>
 <script src="requests.js?v=0.13"></script>
-<script src="pages.js?v=0.12"></script>
+<script src="pages.js?v=0.14"></script>
 </body>
 </html>

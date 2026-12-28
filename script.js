@@ -20,6 +20,14 @@ const add = document.getElementById("add");
 const addTitle = document.getElementById("add-title");
 const addSubmit = document.getElementById("add-submit");
 const addCancel = document.getElementById("add-cancel");
+const addDialog = document.getElementById("add-dialog");
+const adminBar = document.getElementById("admin-bar");
+const past = document.getElementById("past");
+const todo = document.getElementById("todo");
+const pastList = document.getElementById("past-list");
+const personDialog = document.getElementById("person-dialog");
+const personForm = document.getElementById("person-form");
+let personLessonId = null; // 参加者を足す予定のid
 
 // ===== 今の状態 =====
 let accessToken = null; // ログイン中の通行証（約1時間で切れる）
@@ -33,6 +41,7 @@ const openIds = new Set(); // 参加者の欄を開いている予定のid
 let messageTimer = null;
 function say(text) {
   message.textContent = text;
+  document.querySelectorAll("dialog[open] .dialog-note").forEach((note) => (note.textContent = text));
   clearTimeout(messageTimer);
   messageTimer = setTimeout(() => (message.textContent = ""), 5000);
 }
@@ -146,10 +155,12 @@ logout.addEventListener("click", () => {
 async function showLessons() {
   if (!loaded) list.textContent = "読み込み中…";
   try {
-    // 予定は誰でも読めるので、通行証なしで取りに行く
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/lessons?select=*&order=date`, {
-      headers: { apikey: SUPABASE_KEY },
-    });
+    // お客様は通行証なし（表示中の予定だけ届く）。管理者は通行証付き（非表示の予定も届く）
+    const res = accessToken
+      ? await api("/rest/v1/lessons?select=*&order=date")
+      : await fetch(`${SUPABASE_URL}/rest/v1/lessons?select=*&order=date`, {
+          headers: { apikey: SUPABASE_KEY },
+        });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const lessons = await res.json();
 
@@ -158,21 +169,20 @@ async function showLessons() {
     const isAdmin = !!accessToken;
     lessonsNow = lessons;
 
-    add.hidden = !isAdmin;
+    adminBar.hidden = !isAdmin;
     notice.hidden = !isAdmin;
     sales.hidden = !isAdmin;
+    todo.hidden = !isAdmin;
     if (isAdmin) showSales(lessons);
 
-    // お客様には今日以降の候補日だけを見せる。管理者には過去の分も見せる
-    const shown = isAdmin ? lessons : lessons.filter((lesson) => lesson.date >= today());
-
-    // v0.9：同じテーマの予定をひとまとめにする
-    // （日付順で届くので、まとまりも「最初の候補日が早い順」に並ぶ）
-    const groups = new Map();
-    for (const lesson of shown) {
-      if (!groups.has(lesson.theme)) groups.set(lesson.theme, []);
-      groups.get(lesson.theme).push(lesson);
-    }
+    // v0.14：今日以降は上の一覧、終わったものは「過去のレッスン」へ分ける
+    const coming = lessons.filter((lesson) => lesson.date >= today() && (isAdmin || lesson.is_public !== false));
+    const done = lessons.filter((lesson) => lesson.date < today()).reverse(); // 新しい順
+    const groups = byTheme(coming);
+    past.hidden = !isAdmin || !done.length;
+    pastList.replaceChildren(
+      ...(isAdmin ? [...byTheme(done)].map(([theme, dates]) => themeCard(theme, dates, people, true)) : [])
+    );
 
     const items = [];
     if (isAdmin && people === null) {
@@ -191,11 +201,22 @@ async function showLessons() {
     // 新しい表示が全部できてから入れ替える（押すたびに画面が消えたり、位置が飛んだりしない）
     list.replaceChildren(...items);
     loaded = true;
+    if (isAdmin) showTodo(coming);
   } catch (error) {
     console.error(error);
     list.textContent = "日程を読み込めませんでした。時間をおいて開き直してください";
     loaded = false;
   }
+}
+
+// v0.9：同じテーマの予定をひとまとめにする（届いた順を保つ）
+function byTheme(lessons) {
+  const groups = new Map();
+  for (const lesson of lessons) {
+    if (!groups.has(lesson.theme)) groups.set(lesson.theme, []);
+    groups.get(lesson.theme).push(lesson);
+  }
+  return groups;
 }
 
 async function loadParticipants() {
@@ -263,6 +284,12 @@ function themeCard(theme, dates, people, isAdmin) {
     seats.className = left <= 0 ? "seats full" : left <= 2 ? "seats few" : "seats";
     seats.textContent = left <= 0 ? "満席" : `残席${left}名`;
     row.append(day, seats);
+    if (isAdmin && lesson.is_public === false) {
+      const badge = document.createElement("span");
+      badge.className = "secret";
+      badge.textContent = "非表示";
+      day.append(badge);
+    }
 
     if (!same) {
       const each = document.createElement("span");
@@ -274,6 +301,16 @@ function themeCard(theme, dates, people, isAdmin) {
     days.append(row);
   }
   item.append(stage, meta, days);
+
+  // v0.14：テーマごとの「参加を希望する」。押すと、そのテーマの申込画面に移る
+  if (!isAdmin) {
+    const open = dates.some((lesson) => lesson.booked < lesson.capacity);
+    const join = document.createElement(open ? "a" : "p");
+    join.className = open ? "apply" : "apply closed";
+    join.textContent = open ? "このレッスンに参加を希望する" : "すべての日程が満席です";
+    if (open) join.href = `reserve.html?theme=${encodeURIComponent(theme)}`;
+    item.append(join);
+  }
 
   if (LINE_URL) {
     const apply = document.createElement("a");
@@ -343,29 +380,14 @@ function dateTools(lesson, people) {
     }
     box.append(names);
 
+    // v0.14：参加者の追加は、ボタンを押してモーダルで入力する
     const full = mine.length >= lesson.capacity;
-    const entry = document.createElement("form");
-    const name = document.createElement("input");
-    name.placeholder = "お名前";
-    name.required = true;
-    name.maxLength = 40;
-    const note = document.createElement("input");
-    note.placeholder = "メモ（なくてもよい）";
-    note.maxLength = 100;
     const button = document.createElement("button");
-    button.textContent = full ? "満席です" : "参加者を追加";
+    button.type = "button";
+    button.textContent = full ? "満席です" : "＋ 参加者を追加";
     button.disabled = full;
-    entry.append(name, note, button);
-    entry.addEventListener("submit", (event) => {
-      event.preventDefault();
-      if (!name.value.trim()) return;
-      save("participants", "POST", {
-        lesson_id: lesson.id,
-        name: name.value.trim(),
-        note: note.value.trim(),
-      });
-    });
-    box.append(entry);
+    button.addEventListener("click", () => openPerson(lesson));
+    box.append(button);
     tools.append(box);
   }
 
@@ -404,6 +426,17 @@ function dateTools(lesson, people) {
       save(`lessons?id=eq.${lesson.id}`, "DELETE");
     }
   });
+  // v0.14：お客様のページに出すかどうか
+  if ("is_public" in lesson && lesson.date >= today()) {
+    const shown = lesson.is_public !== false;
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.textContent = shown ? "お客様から隠す" : "お客様に表示する";
+    toggle.addEventListener("click", () =>
+      save(`lessons?id=eq.${lesson.id}`, "PATCH", { is_public: !shown })
+    );
+    row.append(toggle);
+  }
   row.append(edit, remove);
   tools.append(row);
   return tools;
@@ -499,6 +532,8 @@ add.addEventListener("submit", async (event) => {
   const data = Object.fromEntries(new FormData(add));
   data.capacity = Number(data.capacity);
   data.fee = Number(data.fee);
+  delete data.is_public;
+  if (hasVisibility()) data.is_public = add.elements.is_public.checked;
   // 編集中なら、その1件を書き換える（PATCH）。そうでなければ新しく足す（POST）
   // 申込数（booked）は送らないので、編集しても申込数は変わらない
   const ok =
@@ -519,12 +554,11 @@ function startEdit(lesson) {
   add.elements.start.value = lesson.start.slice(0, 5); // "11:30:00" でも "11:30" にそろえる
   add.elements.end.value = lesson.end.slice(0, 5);
   add.elements.fee.value = lesson.fee;
+  add.elements.is_public.checked = lesson.is_public !== false;
   addTitle.textContent = `予定を編集（${lesson.date}）`;
   addSubmit.textContent = "更新する";
-  addCancel.hidden = false;
-  admin.open = true;
-  say("内容を直して「更新する」を押してください");
-  add.scrollIntoView({ behavior: "smooth" });
+  openDialog(addDialog);
+  add.elements.theme.focus();
 }
 
 // フォームを「追加」用に戻す
@@ -534,12 +568,59 @@ function stopEdit() {
   add.elements.capacity.min = 1;
   addTitle.textContent = "予定を追加";
   addSubmit.textContent = "追加する";
-  addCancel.hidden = true;
+  if (addDialog.open) addDialog.close();
 }
 
-addCancel.addEventListener("click", () => {
+addCancel.addEventListener("click", stopEdit);
+
+// ===== モーダル（v0.14） =====
+// 表示・非表示の項目がDBにあるか（visibility.sql の実行前は false）
+function hasVisibility() {
+  return lessonsNow.length > 0 && "is_public" in lessonsNow[0];
+}
+function openDialog(dialog) {
+  document.getElementById("public-row").hidden = !hasVisibility();
+  dialog.querySelector(".dialog-note").textContent = "";
+  dialog.showModal();
+}
+// 外側の暗い所を押したら閉じる
+for (const dialog of [addDialog, personDialog]) {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
+// Escキーや外側で閉じたときも、編集の状態を戻す
+addDialog.addEventListener("close", () => {
+  if (editingId !== null) stopEdit();
+});
+
+document.getElementById("add-open").addEventListener("click", () => {
   stopEdit();
-  say("編集をやめました");
+  openDialog(addDialog);
+  add.elements.date.focus();
+});
+
+function openPerson(lesson) {
+  personLessonId = lesson.id;
+  personForm.reset();
+  document.getElementById("person-title").textContent = `${dayLabel(lesson.date)} の参加者を追加`;
+  openDialog(personDialog);
+  personForm.elements.name.focus();
+}
+document.getElementById("person-cancel").addEventListener("click", () => personDialog.close());
+personForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = personForm.elements.name.value.trim();
+  if (!name) return;
+  const button = personForm.querySelector("button:not([type])");
+  button.disabled = true;
+  const ok = await save("participants", "POST", {
+    lesson_id: personLessonId,
+    name,
+    note: personForm.elements.note.value.trim(),
+  });
+  button.disabled = false;
+  if (ok) personDialog.close();
 });
 
 // ===== 写真（v0.11） =====
@@ -655,12 +736,9 @@ function downloadCsv(lessons) {
 // ===== LINE用の案内文（v0.11） =====
 // 今日以降の日程と残席から、LINEに貼れる文面を作る
 function noticeMessage(lessons) {
-  const coming = lessons.filter((lesson) => lesson.date >= today());
-  const groups = new Map();
-  for (const lesson of coming) {
-    if (!groups.has(lesson.theme)) groups.set(lesson.theme, []);
-    groups.get(lesson.theme).push(lesson);
-  }
+  // 非表示のレッスンは案内文に入れない
+  const coming = lessons.filter((lesson) => lesson.date >= today() && lesson.is_public !== false);
+  const groups = byTheme(coming);
   // 時間と料金が全部同じなら最後に1回だけ、違うならテーマや日ごとに書く
   const allSame = coming.every((lesson) => timeAndFee(lesson) === timeAndFee(coming[0]));
   const lines = ["最新の日程と現在の残席状況をご案内いたします。", "", "━━━━━━━━━━"];
@@ -717,3 +795,65 @@ async function start() {
 }
 
 start();
+
+// ===== やること（v0.14）：データから自動で作る =====
+function daysUntil(text) {
+  const [y, m, d] = text.split("-").map(Number);
+  const now = new Date();
+  return Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+}
+
+let todoRound = 0;
+async function showTodo(coming) {
+  const round = ++todoRound;
+  const tasks = []; // [急ぎ度, 文, 開くテーマ]
+
+  // 参加希望（reserve.sql の実行前は数えない）
+  try {
+    const res = await api("/rest/v1/reservations?select=lesson_id");
+    if (res.ok) {
+      const count = (await res.json()).length;
+      if (count) tasks.push([0, `参加希望が${count}件届いています。確定か見送りを選んで、LINEで返事をしましょう`, null]);
+    }
+  } catch (error) {
+    console.error(error);
+  }
+
+  for (const lesson of coming) {
+    const days = daysUntil(lesson.date);
+    const left = lesson.capacity - lesson.booked;
+    const when = dayLabel(lesson.date);
+    if (lesson.is_public === false) {
+      tasks.push([1, `${when}「${lesson.theme}」は非表示のままです。公開する準備はできていますか`, lesson.theme]);
+    } else if (days <= 7) {
+      tasks.push([1, `あと${days}日：${when}「${lesson.theme}」（参加${lesson.booked}名）の準備と、参加者へのリマインド`, lesson.theme]);
+    } else if (days <= 21 && left > 0) {
+      tasks.push([2, `${when}「${lesson.theme}」に残席${left}名。LINEで案内を送りましょう`, lesson.theme]);
+    }
+  }
+  for (const [theme, dates] of byTheme(coming)) {
+    if ("photo" in dates[0] && !dates.some((lesson) => lesson.photo)) {
+      tasks.push([3, `「${theme}」の写真がまだありません`, theme]);
+    }
+  }
+  if (round !== todoRound || !accessToken) return;
+
+  const title = document.createElement("h2");
+  title.textContent = tasks.length ? `やること ${tasks.length}件` : "やること";
+  const items = tasks
+    .sort((a, b) => a[0] - b[0])
+    .map(([level, text, theme]) => {
+      const item = document.createElement(theme ? "a" : "p");
+      item.className = `task level${level}`;
+      item.textContent = text;
+      if (theme) item.href = "#" + encodeURIComponent(theme); // そのテーマの画面へ
+      return item;
+    });
+  if (!items.length) {
+    const none = document.createElement("p");
+    none.className = "task none";
+    none.textContent = "今やることはありません";
+    items.push(none);
+  }
+  todo.replaceChildren(title, ...items);
+}

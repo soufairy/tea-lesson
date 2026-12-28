@@ -3,32 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>参加希望（仮）</title>
-<link rel="stylesheet" href="style.css?v=0.11">
+<title>参加希望｜Mallow Garden（仮）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css?v=0.15">
 </head>
 <body>
 <p class="demo">練習中のページです。本当のお名前は入れないでください。</p>
-<header class="top"><h1>参加希望</h1><p>送信した時点では予約は確定していません。LINEでのお返事をお待ちください。</p></header>
-<form id="request">
-  <p><label>日程<br><select id="lesson" required></select></label></p>
-  <p><label>お名前（LINEの表示名）<br><input id="name" required maxlength="40"></label></p>
-  <p><label>ひとこと（任意）<br><input id="note" maxlength="100"></label></p>
-  <p><small>お名前とひとことは、レッスンの受付と準備だけに使います。</small></p>
+<header class="top"><h1>参加希望</h1><p id="theme-name" class="theme-name" hidden></p><p>送信した時点では、まだ予約は確定していません。<br>LINEでのお返事をお待ちください。</p></header>
+<form id="request" class="sheet">
+  <p><label>ご希望の日程<select id="lesson" required></select></label></p>
+  <p><label>お名前（LINEの表示名）<input id="name" required maxlength="40" autocomplete="nickname"></label></p>
+  <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="アレルギーなど、事前に伝えたいこと"></label></p>
+  <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>お名前とひとことは、レッスンの受付と準備だけに使います。</p>
   <button id="send">参加を希望する</button>
 </form>
 <p id="result" role="status"></p>
-<p><a href="./">日程のページへ</a></p>
+<p class="links"><a href="./">← 日程のページへ</a></p>
 <script>
 const URL_BASE = "https://rvrlmehifqgyafqtsduq.supabase.co/rest/v1/";
 const KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
 const $ = (id) => document.getElementById(id);
+const theme = new URLSearchParams(location.search).get("theme");
+if (theme) {
+  $("theme-name").textContent = theme;
+  $("theme-name").hidden = false;
+  document.title = `${theme}｜参加希望`;
+}
+const dayLabel = (text) => {
+  const [y, m, d] = text.split("-").map(Number);
+  return `${m}月${d}日（${"日月火水木金土"[new Date(y, m - 1, d).getDay()]}）`;
+};
 async function load() {
   try {
     const today = new Date().toLocaleDateString("sv-SE");
     const res = await fetch(`${URL_BASE}lessons?select=*&date=gte.${today}&order=date`, { headers: { apikey: KEY } });
     if (!res.ok) throw new Error(res.status);
-    const open = (await res.json()).filter((l) => l.booked < l.capacity);
-    $("lesson").replaceChildren(...open.map((l) => new Option(`${l.date}　${l.theme}　残席${l.capacity - l.booked}名`, l.id)));
+    const open = (await res.json()).filter((l) => l.booked < l.capacity && (!theme || l.theme === theme));
+    $("lesson").replaceChildren(...open.map((l) => new Option(`${dayLabel(l.date)}${theme ? "" : "　" + l.theme}　残席${l.capacity - l.booked}名`, l.id)));
     $("send").disabled = !open.length;
     if (!open.length) $("result").textContent = "受付中の日程はありません";
   } catch (error) {
