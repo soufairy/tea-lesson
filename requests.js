@@ -23,16 +23,18 @@ async function act(path, options, doneText) {
 async function showRequests() {
   const mine = ++round;
   if (!accessToken) { requests.hidden = true; requests.replaceChildren(); return; }
-  const [res, peopleRes, cancelRes] = await Promise.all([
+  const [res, peopleRes, cancelRes, deviceRes] = await Promise.all([
     api("/rest/v1/reservations?select=*&order=created_at"),
     api("/rest/v1/participants?select=id,lesson_id,name,customer_id,status,customers(name)"),
     api("/rest/v1/cancel_requests?select=*&order=created_at"), // v0.22
+    api("/rest/v1/my_devices?select=id,name,phone4,line_name,created_at&customer_id=is.null&wants_page=is.true&order=created_at"), // v0.25
   ]);
   const rows = res.ok ? await res.json() : null;
   const people = peopleRes.ok
     ? (await peopleRes.json()).map(({ customers, ...p }) => ({ ...p, name: customers?.name ?? p.name }))
     : [];
   const cancels = cancelRes.ok ? await cancelRes.json() : [];
+  const devices = deviceRes.ok ? await deviceRes.json() : [];
   if (mine !== round || !accessToken) return;
 
   // 同じ人が一度に送った日をまとめる（v0.16より前の希望は1件ずつ）
@@ -45,7 +47,7 @@ async function showRequests() {
 
   const title = el("h2", "", rows ? `お申し込み ${groups.size}件` : "お申し込みを読み込めませんでした。開き直してください");
   requests.replaceChildren(title);
-  if (typeof setBadge === "function") setBadge("requests", groups.size + cancels.length); // 下のタブの件数（参加希望＋キャンセル）
+  if (typeof setBadge === "function") setBadge("requests", groups.size + cancels.length + devices.length); // 下のタブの件数（申し込み＋キャンセル＋登録）
   if (rows && !groups.size) requests.append(el("p", "hint", "新しいお申し込みはありません"));
 
   for (const items of groups.values()) {
@@ -67,17 +69,11 @@ async function showRequests() {
         first.want_all ? `選んだ${items.length}日すべてに参加したい` : `${items.length}日のうち、どれか1日でよい`));
     }
     if (first.note) card.append(el("p", "request-note", `ひとこと：${first.note}`));
-    // 同じ名前のお客様が1人だけなら、その方として確定する。いなければ新しいお客様になる
-    // v0.24：専用リンクからの申し込みは、どのお客様か決まっている
-    const same = customersNow.filter((customer) => first.customer_id ? customer.id === first.customer_id : sameName(customer.name, first.name));
-    const visits = same.length === 1
-      ? people.filter((p) => p.customer_id === same[0].id && p.status !== "cancelled"
-          && (lessonsNow.find((l) => l.id === p.lesson_id)?.date ?? "") < today()).length : 0;
-    card.append(el("p", "request-note",
-      same.length === 1 ? first.customer_id ? `専用リンクからのお申し込みです（これまでの参加 ${visits}回）`
-        : `お客様一覧の「${same[0].name}」さんとして記録します（これまでの参加 ${visits}回）`
-      : same.length > 1 ? `同じ名前のお客様が${same.length}人います。新しいお客様として記録されるので、あとでお客様一覧で確かめてください`
-      : "はじめてのお客様として、お客様一覧に登録します"));
+    // v0.25：どなたの予約にするか。登録済みのスマホからなら決まっている。はじめての方は選ぶ
+    const known = first.customer_id ? customersNow.find((customer) => customer.id === first.customer_id) : null;
+    const picker = known ? null : whoPicker(first, people);
+    if (known) card.append(el("p", "request-note", `登録済みのお客様です（これまでの参加 ${visitCount(known.id, people)}回）`));
+    else card.append(picker.box);
 
     const list = el("ul", "request-dates");
     for (const row of items) {
@@ -102,14 +98,13 @@ async function showRequests() {
       ok.type = "button";
       ok.disabled = !lesson || left <= 0;
       ok.addEventListener("click", () => {
-        const extra = choose ? "\n選んでいたほかの日は、自動で取り下げます。" : "";
+        const extra = (choose ? "\n選んでいたほかの日は、自動で取り下げます。" : "") + (known ? "" : `\n\n${picker.text()}`);
         if (!confirm(`${row.name} さんの ${dayLabel(lesson.date)} の予約を確定しますか？${extra}`)) return;
         ok.disabled = true;
-        // 確定のたびに顧客一覧を読み直しているので、「全部参加したい」方の2日目以降も同じお客様になる
-        const match = customersNow.filter((customer) => sameName(customer.name, row.name));
-        const body = { rid: row.id, ...(match.length === 1 ? { cid: match[0].id } : {}) };
+        const cid = known ? known.id : picker.value();
+        const body = { rid: row.id, ...(cid ? { cid } : {}) };
         act("rpc/approve_reservation", { method: "POST", body: JSON.stringify(body) },
-          `${row.name} さんの予約を確定しました。LINEで連絡してください`);
+          `${row.name} さんの予約を確定しました。マイページにも表示されます`);
       });
       line.append(ok);
       list.append(line);
@@ -127,7 +122,87 @@ async function showRequests() {
     requests.append(card);
   }
   showCancels(cancels, people);
+  showDevices(devices, people);
   requests.hidden = false;
+}
+
+const visitCount = (id, people) => people.filter((p) => p.customer_id === id && p.status !== "cancelled"
+  && (lessonsNow.find((l) => l.id === p.lesson_id)?.date ?? "") < today()).length;
+
+// v0.25：お名前と電話番号の下4桁から、どのお客様かの候補を出して選んでもらう
+// 下4桁が一致 → その方。未登録 → その方（確かめる）。違う → 別の方として扱う
+function whoPicker(from, people, forPage = false) {
+  const same = customersNow.filter((customer) => sameName(customer.name, from.name));
+  const mark = (customer) => !customer.phone4 || !from.phone4 ? "下4桁は未登録" : customer.phone4 === from.phone4 ? "下4桁が一致" : "下4桁が違う";
+  const hits = same.filter((customer) => mark(customer) === "下4桁が一致");
+  const unknown = same.filter((customer) => mark(customer) === "下4桁は未登録");
+  const guess = hits.length === 1 ? hits[0] : !hits.length && unknown.length === 1 ? unknown[0] : null;
+  const box = el("div", "who-picker");
+  if (from.phone4) box.append(el("p", "request-note", `電話番号の下4桁：${from.phone4}`));
+  const select = el("select");
+  select.append(new Option("新しいお客様として登録", ""));
+  for (const customer of same) {
+    select.append(new Option(`${customer.name} さん（${mark(customer)}）`, customer.id));
+  }
+  select.value = guess ? String(guess.id) : "";
+  const warn = el("p", "warn-text");
+  const picked = () => same.find((customer) => String(customer.id) === select.value);
+  const text = () => {
+    const customer = picked();
+    // 予約にお名前が入っていないと、開けるようにしても予約は出ない
+    if (!customer && forPage && !same.length) return "お客様一覧に、このお名前がありません。ご予約のある方なら、先に「予定」でその日の参加者のお名前を入れてください。";
+    if (!customer) return same.length ? "同じお名前の方がいますが、別の新しいお客様として登録します。" : "はじめてのお客様として、お客様一覧に登録します。";
+    const about = `これまでの参加 ${visitCount(customer.id, people)}回${customer.line_name ? `・LINE名 ${customer.line_name}` : ""}\n`;
+    return about + (mark(customer) === "下4桁が一致" ? "お名前と下4桁が、登録と一致しています。"
+      : mark(customer) === "下4桁が違う" ? "下4桁が登録と違います。LINEでご本人に確かめてから進めてください。"
+      : "下4桁がまだ登録されていません。LINEの表示名などで、ご本人か確かめてください。");
+  };
+  const draw = () => {
+    warn.textContent = text();
+    warn.classList.toggle("fine", (!same.length && !forPage) || (!!picked() && mark(picked()) === "下4桁が一致"));
+  };
+  select.addEventListener("change", draw);
+  draw();
+  if (same.length) {
+    const label = el("label", "", "どなたですか");
+    label.append(select);
+    box.append(label);
+  }
+  box.append(warn);
+  return { box, text, value: () => (select.value ? Number(select.value) : null) };
+}
+
+// v0.25：マイページの登録。本人と確かめたら、その方の予約が見えるようになる
+function showDevices(devices, people) {
+  if (!devices.length) return;
+  requests.append(el("h2", "cancel-title", `マイページの登録 ${devices.length}件`));
+  for (const row of devices) {
+    const card = el("article", "request");
+    const head = el("div", "request-head");
+    const who = el("span", "request-who");
+    who.append(el("strong", "", `${row.name} さん`));
+    if (row.line_name && row.line_name !== row.name) who.append(el("small", "line-name", `LINE：${row.line_name}`));
+    head.append(who, el("small", "", `${new Date(row.created_at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 受付`));
+    const picker = whoPicker(row, people, true);
+    const list = el("div", "cancel-choices");
+    const ok = el("button", "primary", "ご本人と確認しました");
+    ok.type = "button";
+    ok.addEventListener("click", () => {
+      if (!confirm(`${row.name} さんのマイページを開けるようにしますか？\n${picker.text()}`)) return;
+      ok.disabled = true;
+      const cid = picker.value();
+      act("rpc/approve_device", { method: "POST", body: JSON.stringify({ did: row.id, ...(cid ? { cid } : {}) }) },
+        `${row.name} さんのマイページを開けるようにしました`);
+    });
+    const no = el("button", "skip", "この登録を断る");
+    no.type = "button";
+    no.addEventListener("click", () => {
+      if (confirm(`${row.name} さんの登録を断りますか？`)) act(`my_devices?id=eq.${row.id}`, { method: "DELETE" }, "登録を断りました");
+    });
+    list.append(ok, no);
+    card.append(head, picker.box, list);
+    requests.append(card);
+  }
 }
 
 // v0.22：キャンセルの連絡。同じお名前の参加者を探して、確認したらキャンセルにする

@@ -51,8 +51,10 @@ async function showCustomers() {
   } else {
     const linkRes = await api(`/rest/v1/customer_links?select=token&customer_id=eq.${view.id}`);
     const token = linkRes.ok ? (await linkRes.json())[0]?.token : null;
+    const deviceRes = await api(`/rest/v1/my_devices?select=id&customer_id=eq.${view.id}`);
+    const devices = deviceRes.ok ? (await deviceRes.json()).length : 0;
     if (round !== customerRound) return;
-    renderCustomerDetail(view.id, history.get(view.id) ?? [], token);
+    renderCustomerDetail(view.id, history.get(view.id) ?? [], token, devices);
   }
   customerBox.hidden = false;
 }
@@ -142,13 +144,50 @@ function renderCustomerList(history) {
   const add = node("button", "", "＋ お客様を登録");
   add.type = "button";
   add.addEventListener("click", () => openCustomer(null));
-  customerBox.replaceChildren(node("h2", "", `お客様一覧（${all.length}名）`), search, chips, hint, list, add);
+  // v0.25：マイページのお知らせ。全員に同じ文を1回送ればよい
+  const news = node("button", "", "マイページのお知らせ文をコピー");
+  news.type = "button";
+  news.addEventListener("click", async () => {
+    const text = `ご予約の確認やキャンセルのご連絡ができる「マイページ」ができました🫖\n\n${new URL("mypage.html", location.href).href}\n\n最初に1回だけ、お名前と電話番号の下4桁を登録してください。確認が済むと、ご予約が表示されます。`;
+    try {
+      await navigator.clipboard.writeText(text);
+      say("コピーしました。LINE公式アカウントから、皆さまにまとめて送れます");
+    } catch (error) {
+      console.error(error);
+      prompt("この文をコピーしてください", text);
+    }
+  });
+  customerBox.replaceChildren(node("h2", "", `お客様一覧（${all.length}名）`), search, chips, hint, list, add, news);
 }
 
-// v0.24：お客様専用リンク（マイページ）。LINEで本人だけに送る
-function linkBox(customer, token) {
+// v0.25：マイページの状態。ふだんはお客様が自分で登録する。専用リンクは、うまく登録できない方のための予備
+function myPageBox(customer, token, devices) {
   const box = node("section", "link-box");
-  box.append(node("h3", "", "マイページの専用リンク"));
+  box.append(node("h3", "", "マイページ"));
+  box.append(node("p", "hint", devices || token ? `使えます${devices ? `（登録されたスマホ ${devices}台）` : "（専用リンク）"}` : "まだ登録がありません。お客様が申し込むか登録すると、使えるようになります。"));
+  if (devices) {
+    const off = node("button", "danger", "スマホの登録を外す");
+    off.type = "button";
+    off.addEventListener("click", async () => {
+      if (!confirm(`${customer.name} さんのスマホの登録をすべて外しますか？\nスマホをなくしたときなどに使います。もう一度登録すれば、また見られます。`)) return;
+      const res = await api(`/rest/v1/my_devices?customer_id=eq.${customer.id}`, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+      say(res.ok ? "登録を外しました" : "登録を外せませんでした");
+      showCustomers();
+    });
+    const row = node("div", "row");
+    row.append(off);
+    box.append(row);
+  }
+  const spare = node("details", "spare");
+  spare.open = !!token;
+  spare.append(node("summary", "", "うまく登録できない方には"), linkBox(customer, token));
+  box.append(spare);
+  return box;
+}
+
+// v0.24：お客様専用リンク。LINEで本人だけに送る（予備の方法）
+function linkBox(customer, token) {
+  const box = node("div", "spare-body");
   const row = node("div", "row");
   const issue = async () => {
     const res = await api("/rest/v1/rpc/issue_customer_link", { method: "POST", body: JSON.stringify({ cid: customer.id }) });
@@ -156,7 +195,7 @@ function linkBox(customer, token) {
     if (res.ok) await showCustomers();
   };
   if (!token) {
-    box.append(node("p", "hint", "ご予約の確認やキャンセルの連絡ができる、この方だけのページです。"));
+    box.append(node("p", "hint", "この方専用のリンクを作って、LINEで送れます。開くだけでマイページが使えます。"));
     const make = node("button", "", "専用リンクを作る");
     make.type = "button";
     make.addEventListener("click", issue);
@@ -195,7 +234,7 @@ function linkBox(customer, token) {
   return box;
 }
 
-function renderCustomerDetail(id, visits, token) {
+function renderCustomerDetail(id, visits, token, devices) {
   const customer = customersNow.find((item) => item.id === id);
   if (!customer) {
     customerBox.replaceChildren(node("p", "hint", "このお客様は見つかりません（削除された可能性があります）"));
@@ -203,6 +242,7 @@ function renderCustomerDetail(id, visits, token) {
   }
   const title = node("h2", "", `${customer.name} さん`);
   const line = node("p", "line-name", customer.line_name ? `LINEの表示名：${customer.line_name}` : "LINEの表示名：未登録");
+  const phone = node("p", "line-name", `電話番号の下4桁：${customer.phone4 || "未登録"}`);
   const confirmed = visits.filter((visit) => visit.status === "confirmed");
   const done = confirmed.filter((visit) => visit.lesson.date < today());
   const summary = node("p", "customer-summary",
@@ -236,7 +276,7 @@ function renderCustomerDetail(id, visits, token) {
   back.href = "#customers";
   const row = node("div", "row");
   row.append(edit, remove);
-  customerBox.replaceChildren(back, title, line, summary, memo, linkBox(customer, token), node("h3", "", "参加の履歴"), table, row);
+  customerBox.replaceChildren(back, title, line, phone, summary, memo, myPageBox(customer, token, devices), node("h3", "", "参加の履歴"), table, row);
 }
 
 function openCustomer(customer) {
@@ -245,6 +285,7 @@ function openCustomer(customer) {
   customerForm.elements.name.value = customer?.name ?? "";
   customerForm.elements.memo.value = customer?.memo ?? "";
   customerForm.elements.line_name.value = customer?.line_name ?? "";
+  customerForm.elements.phone4.value = customer?.phone4 ?? "";
   document.getElementById("customer-title").textContent = customer ? "お客様の情報" : "お客様を登録";
   customerDialog.querySelector(".dialog-note").textContent = "";
   customerDialog.showModal();
@@ -257,12 +298,13 @@ customerForm.addEventListener("submit", async (event) => {
   const name = customerForm.elements.name.value.trim();
   const memo = customerForm.elements.memo.value.trim();
   const line_name = customerForm.elements.line_name.value.trim();
+  const phone4 = customerForm.elements.phone4.value.trim();
   if (!name) return say("お名前を入力してください");
   const twin = customersNow.find((customer) => sameName(customer.name, name) && customer.id !== editingCustomerId);
   if (twin && !confirm(`「${name}」さんは、すでにお客様一覧にいます。別の方として登録しますか？`)) return;
   const ok = editingCustomerId
-    ? await save(`customers?id=eq.${editingCustomerId}`, "PATCH", { name, memo, line_name })
-    : await save("customers", "POST", { name, memo, line_name });
+    ? await save(`customers?id=eq.${editingCustomerId}`, "PATCH", { name, memo, line_name, phone4 })
+    : await save("customers", "POST", { name, memo, line_name, phone4 });
   if (ok) customerDialog.close();
 });
 document.getElementById("customer-cancel").addEventListener("click", () => {

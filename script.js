@@ -368,7 +368,7 @@ function flattenLesson(lesson) {
 
 async function loadCustomers() {
   try {
-    const res = await api("/rest/v1/customers?select=id,name,memo,line_name&order=name");
+    const res = await api("/rest/v1/customers?select=id,name,memo,line_name,phone4&order=name");
     return res.ok ? await res.json() : [];
   } catch (error) {
     console.error(error);
@@ -1518,6 +1518,7 @@ function lastMonth() {
 const TODO_GROUPS = {
   request: { title: "お申し込み", level: 0 },
   cancel: { title: "キャンセルの連絡", level: 0 },
+  mypage: { title: "マイページの登録", level: 0 },
   notify: { title: "確定の連絡", level: 0 },
   prep: { title: "もうすぐのレッスン", level: 1 },
   hidden: { title: "ページに載せていない予定", level: 1 },
@@ -1565,6 +1566,17 @@ async function showTodo(coming) {
     if (res.ok) {
       const count = (await res.json()).length;
       if (count) tasks.push({ group: "cancel", text: `${count}件のキャンセルの連絡`, sub: "確かめて、LINEで返事をしましょう", href: "#requests" });
+    }
+  } catch (error) {
+    console.error(error);
+  }
+
+  // 1c. マイページの登録（v0.25）
+  try {
+    const res = await api("/rest/v1/my_devices?select=id&customer_id=is.null&wants_page=is.true");
+    if (res.ok) {
+      const count = (await res.json()).length;
+      if (count) tasks.push({ group: "mypage", text: `${count}件の登録`, sub: "ご本人かどうかを確かめましょう", href: "#requests" });
     }
   } catch (error) {
     console.error(error);

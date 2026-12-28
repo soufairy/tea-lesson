@@ -1,4 +1,4 @@
-// v0.24：マイページ（専用リンクを開いた方だけが見られる）
+// v0.24：マイページ。v0.25：お客様が自分で登録し、管理者が本人と確かめると予約が見える
 const $ = (id) => document.getElementById(id);
 function el(tag, className, text) {
   const item = document.createElement(tag);
@@ -16,7 +16,7 @@ const dayAfter = (days) => {
   return d.toLocaleDateString("sv-SE");
 };
 
-// 専用リンクで開いたら鍵を覚えて、アドレス欄からは消す（画面を人に見せたり、リンクを共有したりしても漏れないように）
+// 「#k=」付きのリンクで開いたら鍵を覚えて、アドレス欄からは消す（画面を人に見せたり、リンクを共有したりしても漏れないように）
 function takeToken() {
   const found = location.hash.match(/^#k=([0-9a-f]{64})$/);
   if (!found) return;
@@ -45,10 +45,22 @@ async function showMine() {
   }
   if (!page) {
     setMyToken(null);
-    return showGuest("この専用リンクは使えなくなっています。新しいリンクをお送りしますので、LINEでお知らせください。");
+    return showGuest("前の登録が使えなくなっています。お手数ですが、もう一度登録してください。");
   }
   const today = dayAfter(0);
   $("hello").textContent = `${page.name} さん`;
+
+  // 確認待ち：予約はまだ出せない。申し込みの状況だけを見せる
+  $("coming-box").hidden = page.pending;
+  $("keep-box").hidden = page.pending;
+  $("checking").hidden = !page.pending;
+  if (page.pending) {
+    $("checking").textContent = page.requests.length
+      ? "お申し込みを受け付けました。ご予約が確定すると、ここに表示されます。"
+      : page.wants_page
+        ? "登録を受け付けました。ご本人の確認が済むと、ここにご予約が表示されます。しばらくしてから、もう一度開いてください。"
+        : "お返事待ちのお申し込みはありません。ご不明な点は、LINEでお知らせください。";
+  }
 
   // お申し込み中（同じ回に送った日は1つにまとめる）
   const groups = new Map();
@@ -149,9 +161,46 @@ $("cancel-form").addEventListener("submit", async (event) => {
 });
 
 $("forget").addEventListener("click", () => {
-  if (!confirm("この端末からマイページを消しますか？\nLINEで届いた専用リンクを開くと、また見られます。")) return;
+  if (!confirm("この端末からマイページを消しますか？\nもう一度見るには、登録し直すか、保存した専用リンクを開いてください。")) return;
   setMyToken(null);
   showGuest();
+});
+
+// ===== はじめての登録 =====
+for (const id of ["name", "phone4"]) $(id).addEventListener("input", () => ($(`${id}-error`).textContent = ""));
+$("register").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = $("name").value.trim();
+  const phone4 = phoneDigits($("phone4").value);
+  if (name.length < 2) $("name-error").textContent = "お名前をフルネームで入れてください";
+  if (!phone4) $("phone4-error").textContent = "電話番号の最後の4つの数字を入れてください";
+  if (name.length < 2 || !phone4) return;
+  const button = $("register-send");
+  button.disabled = true;
+  button.textContent = "送信中…";
+  $("register-error").textContent = "";
+  try {
+    setMyToken(await callOpen("register_my_page", { p_name: name, p_phone4: phone4, p_line: $("line-name").value.trim() }));
+    await showMine();
+    scrollTo(0, 0);
+  } catch (error) {
+    console.error(error);
+    $("register-error").textContent = error.forUser ?? "登録できませんでした。通信の状態を確かめて、もう一度お試しください。";
+  }
+  button.textContent = "登録する";
+  button.disabled = false;
+});
+
+$("keep").addEventListener("click", async () => {
+  const url = `${location.origin}${location.pathname}#k=${myToken()}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    $("keep").textContent = "コピーしました";
+    setTimeout(() => ($("keep").textContent = "自分専用のリンクをコピー"), 3000);
+  } catch (error) {
+    console.error(error);
+    prompt("このリンクを長押ししてコピーしてください", url);
+  }
 });
 
 takeToken();

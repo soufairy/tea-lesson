@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.24">
+<link rel="stylesheet" href="style.css?v=0.25">
 </head>
 <body class="public">
 <header class="site-header">
@@ -25,14 +25,16 @@
     <label class="check"><input type="radio" name="mode" value="any" checked> どれか1日に参加できればよい</label>
     <label class="check"><input type="radio" name="mode" value="all"> 選んだ日すべてに参加したい</label>
   </fieldset>
-  <p id="as-member" class="notice-box calm" hidden></p>
+  <div id="as-member" class="notice-box calm" hidden><span></span><button id="other-person" type="button" class="link-button">別の方として申し込む</button></div>
   <div id="who-fields" class="who-fields">
   <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="例：山田 花子" aria-describedby="name-error"></label></p>
   <p class="field-error" id="name-error" aria-live="polite"></p>
+  <p><label>電話番号の下4桁<input id="phone4" class="phone4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="1234" aria-describedby="phone4-error"></label></p>
+  <p class="field-error" id="phone4-error" aria-live="polite"></p>
   <p><label><span>LINEの表示名<span class="optional">お名前と違うときだけ</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
   </div>
   <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="アレルギーなど、事前に伝えたいこと"></label></p>
-  <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>お名前・LINEの表示名・ひとことは、レッスンの受付と準備だけに使います。</p>
+  <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>電話番号の下4桁は、同じお名前の方と区別するために使います。<br>いただいた内容は、レッスンの受付と準備だけに使います。</p>
   <button id="next">入力内容を確認する</button>
 </form>
 
@@ -52,8 +54,9 @@
   <h2 class="sheet-title">お申し込みを受け付けました</h2>
   <p>ありがとうございます。<br>LINEのお返事で、ご予約が確定します。</p>
   <dl class="summary" id="done-summary"></dl>
-  <p class="hint">もう一度送る必要はありません。</p>
-  <a class="apply" href="./">レッスンの一覧へ</a>
+  <p class="hint" id="done-hint">もう一度送る必要はありません。お申し込みの状況は、マイページで見られます。</p>
+  <a class="apply" id="done-link" href="mypage.html">マイページを見る</a>
+  <p><a href="./">レッスンの一覧へ</a></p>
 </section>
 
 <p id="result" role="alert"></p>
@@ -79,7 +82,7 @@
   <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
 </nav>
 
-<script src="mine.js?v=0.24"></script>
+<script src="mine.js?v=0.25"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const theme = new URLSearchParams(location.search).get("theme");
@@ -105,8 +108,17 @@ async function loadMember() {
   if (!member) return;
   $("who-fields").hidden = true;
   $("as-member").hidden = false;
-  $("as-member").textContent = `${member.name} さんとしてお申し込みします`;
+  $("as-member").querySelector("span").textContent = `${member.name} さんとしてお申し込みします`;
 }
+// ご家族の分など、別の方として申し込むとき（このスマホのマイページはそのまま残す）
+let forOther = false;
+$("other-person").addEventListener("click", () => {
+  forOther = true;
+  member = null;
+  $("as-member").hidden = true;
+  $("who-fields").hidden = false;
+  $("name").focus();
+});
 const picked = () => [...document.querySelectorAll('#dates input:checked')].map((box) => lessons.find((l) => l.id === Number(box.value)));
 
 async function load() {
@@ -152,6 +164,7 @@ function update() {
   $("dates-error").textContent = "";
 }
 $("name").addEventListener("input", () => ($("name-error").textContent = ""));
+$("phone4").addEventListener("input", () => ($("phone4-error").textContent = ""));
 
 // 入力のチェック → 確認画面へ
 $("request").addEventListener("submit", (event) => {
@@ -161,11 +174,13 @@ $("request").addEventListener("submit", (event) => {
   const name = member ? member.name : $("name").value.trim();
   if (!name) { $("name-error").textContent = "お名前を入力してください"; ok = false; }
   else if (name.length < 2) { $("name-error").textContent = "お名前が短すぎるようです。フルネームで入力してください"; ok = false; }
-  if (!ok) return;
+  if (!member && !phoneDigits($("phone4").value)) { $("phone4-error").textContent = "電話番号の最後の4つの数字を入れてください"; ok = false; }
+  if (!ok) return document.querySelector(".field-error:not(:empty)").scrollIntoView({ block: "center" });
   const rows = [
     ["参加できる日", picked().map((l) => dayLabel(l.date) + (theme ? "" : ` ${l.theme}`)).join("\n")],
     ...(picked().length > 1 ? [["希望", document.querySelector('[name="mode"]:checked').value === "all" ? "選んだ日すべてに参加したい" : "どれか1日に参加できればよい"]] : []),
     ["お名前", name],
+    ...(member ? [] : [["電話番号の下4桁", phoneDigits($("phone4").value)]]),
     ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
     ["ひとこと", $("note").value.trim() || "なし"],
   ];
@@ -185,22 +200,22 @@ $("back").addEventListener("click", () => { $("confirm").hidden = true; $("reque
 $("send").addEventListener("click", async () => {
   $("send").disabled = true;
   $("send").textContent = "送信中…";
-  const requestId = crypto.randomUUID ? crypto.randomUUID() : null;
   const wantAll = document.querySelector('[name="mode"]:checked').value === "all" && picked().length > 1;
   try {
     if (member) {
       await callMine("my_request", { p_lessons: picked().map((l) => l.id), p_want_all: wantAll, p_note: $("note").value.trim() });
     } else {
-      const res = await fetch(`${URL_BASE}reservations`, {
-        method: "POST",
-        headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
-        body: JSON.stringify(picked().map((l) => ({
-          lesson_id: l.id, name: $("name").value.trim(), note: $("note").value.trim(),
-          line_name: $("line-name").value.trim(),
-          ...(requestId ? { request_id: requestId } : {}), want_all: wantAll,
-        }))),
+      // はじめての方：申し込みと同時に、このスマホにマイページができる
+      const token = await callOpen("apply_lessons", {
+        p_name: $("name").value.trim(), p_phone4: phoneDigits($("phone4").value), p_line: $("line-name").value.trim(),
+        p_lessons: picked().map((l) => l.id), p_want_all: wantAll, p_note: $("note").value.trim(),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (forOther) {
+        $("done-hint").textContent = "もう一度送る必要はありません。";
+        $("done-link").hidden = true;
+      } else {
+        setMyToken(token);
+      }
     }
     // 送れたことがはっきり分かるように、完了の画面だけにする
     $("done-summary").replaceChildren(...$("summary").childNodes);

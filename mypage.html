@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.24">
+<link rel="stylesheet" href="style.css?v=0.25">
 </head>
 <body class="public">
 <header class="site-header">
@@ -17,22 +17,37 @@
 <main>
   <p id="loading" class="loading" role="status">読み込み中…</p>
 
-  <!-- 専用リンクをまだ開いていないとき -->
-  <section id="guest" class="sheet" hidden>
-    <h1 class="sheet-title">マイページ</h1>
-    <p id="guest-text">LINEでお送りする専用リンクから開くと、ご予約の確認やキャンセルのご連絡ができます。</p>
-    <p class="hint">リンクが見つからないときは、LINEでお気軽にお知らせください。</p>
-    <a class="apply" href="https://line.me/R/ti/p/@zgr4486z" target="_blank" rel="noopener">LINEを開く</a>
+  <!-- このスマホで、まだ登録していないとき -->
+  <section id="guest" hidden>
+    <form id="register" class="sheet" novalidate>
+      <h1 class="sheet-title">マイページの登録</h1>
+      <p id="guest-text">ご予約の確認や、キャンセルのご連絡ができます。最初に1回だけ登録してください。</p>
+      <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="例：山田 花子" aria-describedby="name-error"></label></p>
+      <p class="field-error" id="name-error" aria-live="polite"></p>
+      <p><label>電話番号の下4桁<input id="phone4" class="phone4" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="1234" aria-describedby="phone4-error"></label></p>
+      <p class="field-error" id="phone4-error" aria-live="polite"></p>
+      <p><label><span>LINEの表示名<span class="optional">お名前と違うときだけ</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+      <p class="hint">いただいた内容は、ご本人の確認とレッスンの受付だけに使います。</p>
+      <p class="dialog-note" id="register-error" role="alert"></p>
+      <button id="register-send">登録する</button>
+    </form>
+    <p class="hint first-time">はじめてお申し込みの方は、登録はいりません。<a href="./">レッスンを選んで申し込む</a>と、マイページもできます。</p>
   </section>
 
   <div id="mine" hidden>
     <header class="my-head"><h1 id="hello"></h1></header>
     <p id="news" class="notice-box calm" role="status" hidden></p>
+    <p id="checking" class="notice-box calm" hidden></p>
     <section id="waiting" class="my-section" hidden><h2>お返事をお待ちください</h2><ul class="my-list"></ul></section>
-    <section class="my-section"><h2>これからのご予約</h2><ul id="coming" class="my-list"></ul></section>
+    <section id="coming-box" class="my-section"><h2>これからのご予約</h2><ul id="coming" class="my-list"></ul></section>
     <section id="access" class="my-section" hidden><h2>会場への行き方</h2><p class="guide-text"></p></section>
     <section id="prepare" class="my-section" hidden><h2>当日のご案内</h2><div id="prepare-body"></div></section>
     <section id="history" class="my-section" hidden><h2>これまでに参加したレッスン</h2><ul class="my-list"></ul></section>
+    <section id="keep-box" class="my-section">
+      <h2>スマホを替えるときのために</h2>
+      <div class="my-card"><span>ご自分専用のリンクを保存しておくと、どのスマホでもすぐ開けます。ほかの方には送らないでください。</span>
+      <button id="keep" type="button">自分専用のリンクをコピー</button></div>
+    </section>
     <button id="forget" class="quiet" type="button">この端末からマイページを消す</button>
   </div>
 </main>
@@ -73,8 +88,8 @@
   <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
 </nav>
 
-<script src="mine.js?v=0.24"></script>
-<script src="guide.js?v=0.24"></script>
-<script src="mypage.js?v=0.24"></script>
+<script src="mine.js?v=0.25"></script>
+<script src="guide.js?v=0.25"></script>
+<script src="mypage.js?v=0.25"></script>
 </body>
 </html>

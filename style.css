@@ -1322,3 +1322,19 @@ body.admin .photo { max-height: 260px; } /* 操作がすぐ見えるように、
 
 dialog h2, .sheet-title { text-wrap: balance; }
 .site-tabs, .tabs { background: #fff; }
+
+/* ---------- v0.25：お客様が自分で登録するマイページ ---------- */
+.phone4 { max-width: 8em; letter-spacing: 0.2em; }
+.link-button { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--cobalt); font-size: 0.875rem; text-decoration: underline; }
+.link-button:hover:not(:disabled) { background: none; }
+#as-member { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 10px; }
+#guest .first-time { margin: 0 4px 24px; color: var(--stone); font-size: 0.875rem; line-height: 1.8; }
+.who-picker { display: grid; gap: 6px; margin-top: 6px; }
+.who-picker p { margin: 0; }
+.who-picker select { font-size: 1rem; }
+.warn-text.fine { color: var(--stone); font-weight: 400; }
+.cancel-choices .primary { border-color: var(--cobalt); background: var(--cobalt); }
+.cancel-choices .skip { border-color: var(--line); background: var(--paper); color: var(--stone); }
+.spare summary { min-height: 40px; color: var(--stone); font-size: 0.875rem; line-height: 40px; cursor: pointer; }
+.spare-body { display: grid; gap: 8px; }
+.who-picker .warn-text { white-space: pre-line; }
