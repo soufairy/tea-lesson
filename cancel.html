@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.22.1">
+<link rel="stylesheet" href="style.css?v=0.23">
 </head>
 <body class="public">
 <header class="site-header">
@@ -18,9 +18,13 @@
 <!-- 1. ご自分の予約を探す -->
 <form id="search" class="sheet" novalidate>
   <h2 class="sheet-title">ご予約を探す</h2>
-  <p class="hint">お申し込みのときの「お名前」と「LINEの表示名」の両方を入れてください。両方が一致したご予約だけが表示されます。</p>
+  <p class="hint">お申し込みのときのお名前を入れてください。</p>
   <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="例：山田 花子"></label></p>
-  <p><label>LINEの表示名<input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+  <!-- 同じお名前の方が複数いるときだけ出す -->
+  <div id="line-box" hidden>
+    <p class="notice-box">同じお名前の方がいらっしゃるため、LINEの表示名も入れてください。</p>
+    <p><label>LINEの表示名<input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+  </div>
   <p class="field-error" id="search-error" aria-live="polite"></p>
   <button id="find">ご予約を探す</button>
 </form>
@@ -33,7 +37,7 @@
     <p class="field-error" id="dates-error" aria-live="polite"></p>
   </fieldset>
   <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="ご都合が合わなくなったため、など"></label></p>
-  <p class="hint">お名前・LINEの表示名・ひとことは、キャンセルの受付だけに使います。</p>
+  <p class="hint">お名前・ひとことは、キャンセルの受付だけに使います。</p>
   <div class="dialog-actions">
     <button id="research" type="button">探し直す</button>
     <button id="next">入力内容を確認する</button>
@@ -89,8 +93,10 @@ const show = (id) => ["search", "cancel", "confirm"].forEach((name) => ($(name).
 $("search").addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = $("name").value.trim();
-  const line = $("line-name").value.trim();
-  if (!name || !line) return ($("search-error").textContent = "お名前とLINEの表示名の両方を入れてください");
+  const askLine = !$("line-box").hidden;
+  const line = askLine ? $("line-name").value.trim() : "";
+  if (!name) return ($("search-error").textContent = "お名前を入れてください");
+  if (askLine && !line) return ($("search-error").textContent = "LINEの表示名も入れてください");
   $("search-error").textContent = "";
   $("find").disabled = true;
   $("result").textContent = "";
@@ -98,7 +104,7 @@ $("search").addEventListener("submit", async (event) => {
     const res = await fetch(`${URL_BASE}rpc/find_bookings`, {
       method: "POST",
       headers: { apikey: KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_name: name, p_line: line }),
+      body: JSON.stringify(line ? { p_name: name, p_line: line } : { p_name: name }),
     });
     if (!res.ok) throw new Error(await res.text());
     found = await res.json();
@@ -109,8 +115,16 @@ $("search").addEventListener("submit", async (event) => {
     return;
   }
   $("find").disabled = false;
+  // 同じお名前の方が複数いるときは、LINEの表示名も入れてもらう
+  if (found.some((b) => b.need_line)) {
+    $("line-box").hidden = false;
+    $("line-name").focus();
+    return;
+  }
   if (!found.length) {
-    $("search-error").textContent = "ご予約が見つかりませんでした。お申し込みのときのお名前とLINEの表示名をお確かめいただくか、LINEで直接ご連絡ください";
+    $("search-error").textContent = askLine
+      ? "ご予約が見つかりませんでした。お名前とLINEの表示名をお確かめいただくか、LINEで直接ご連絡ください"
+      : "ご予約が見つかりませんでした。お申し込みのときのお名前をお確かめいただくか、LINEで直接ご連絡ください";
     return;
   }
   // 2. 見つかった予約を選べるようにする（2週間を切った日は選べない）
@@ -143,7 +157,7 @@ $("cancel").addEventListener("submit", (event) => {
   const rows = [
     ["レッスン", picked().map((b) => `${dayLabel(b.date)} ${b.theme}`).join("\n")],
     ["お名前", $("name").value.trim()],
-    ["LINEの表示名", $("line-name").value.trim()],
+    ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
     ["ひとこと", $("note").value.trim() || "なし"],
   ];
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => {
@@ -173,6 +187,7 @@ $("send").addEventListener("click", async () => {
     if (!res.ok) throw new Error(await res.text());
     $("search").reset();
     $("cancel").reset();
+    $("line-box").hidden = true;
     show("search");
     $("result").textContent = `キャンセルのご連絡（${body.length}件）を受け付けました。受付が済んだらLINEでお知らせします。`;
   } catch (error) {

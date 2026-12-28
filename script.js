@@ -532,8 +532,27 @@ function dateTools(lesson, people) {
       if (box.open) openIds.add(lesson.id);
       else openIds.delete(lesson.id);
     });
+    // v0.23：その日に来る方のお名前を、開かなくても見えるように並べる
+    const who = document.createElement("p");
+    who.className = "who-comes";
+    const named = mine.filter((person) => !(person.name === "（名前未登録）" && !person.customer_id));
+    const unnamed = mine.length - named.length;
+    if (!mine.length) {
+      who.textContent = "まだ参加者はいません";
+    } else {
+      for (const person of named) {
+        const chip = document.createElement(person.customer_id ? "a" : "span");
+        chip.className = "who-chip";
+        chip.textContent = person.name;
+        if (person.customer_id) chip.href = `#customer-${person.customer_id}`;
+        who.append(chip);
+      }
+      if (unnamed) who.append(Object.assign(document.createElement("span"), { className: "who-chip unnamed", textContent: `名前未登録 ${unnamed}名` }));
+    }
+    tools.append(who);
+
     const summary = document.createElement("summary");
-    summary.textContent = `参加者 ${mine.length}名／定員 ${lesson.capacity}名`;
+    summary.textContent = `参加者の管理（${mine.length}名／定員 ${lesson.capacity}名）`;
     box.append(summary);
 
     const names = document.createElement("ul");
