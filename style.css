@@ -1062,3 +1062,5 @@ nav .mini { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
 /* v0.19.1：一覧のカードに料金と時間 */
 nav .price { color: var(--stone); font-family: var(--gothic); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0; }
 nav .price strong { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+/* v0.19.2：料金は目立たせず、時間と同じ控えめな文字に */
+nav .price strong { color: inherit; font-size: inherit; font-weight: 400; }
