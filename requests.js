@@ -43,10 +43,10 @@ async function showRequests() {
     groups.get(key).push(row);
   }
 
-  const title = el("h2", "", rows ? `参加希望 ${groups.size}件` : "参加希望を読み込めません（reserve.sql を確認）");
+  const title = el("h2", "", rows ? `お申し込み ${groups.size}件` : "お申し込みを読み込めませんでした。開き直してください");
   requests.replaceChildren(title);
   if (typeof setBadge === "function") setBadge("requests", groups.size + cancels.length); // 下のタブの件数（参加希望＋キャンセル）
-  if (rows && !groups.size) requests.append(el("p", "hint", "新しい参加希望はありません"));
+  if (rows && !groups.size) requests.append(el("p", "hint", "新しいお申し込みはありません"));
 
   for (const items of groups.values()) {
     const first = items[0];
@@ -68,14 +68,16 @@ async function showRequests() {
     }
     if (first.note) card.append(el("p", "request-note", `ひとこと：${first.note}`));
     // 同じ名前のお客様が1人だけなら、その方として確定する。いなければ新しいお客様になる
-    const same = customersNow.filter((customer) => sameName(customer.name, first.name));
+    // v0.24：専用リンクからの申し込みは、どのお客様か決まっている
+    const same = customersNow.filter((customer) => first.customer_id ? customer.id === first.customer_id : sameName(customer.name, first.name));
     const visits = same.length === 1
       ? people.filter((p) => p.customer_id === same[0].id && p.status !== "cancelled"
           && (lessonsNow.find((l) => l.id === p.lesson_id)?.date ?? "") < today()).length : 0;
     card.append(el("p", "request-note",
-      same.length === 1 ? `顧客一覧の「${same[0].name}」さんとして記録します（これまでの参加 ${visits}回）`
-      : same.length > 1 ? `同じ名前のお客様が${same.length}人います。新しいお客様として記録されるので、あとで顧客一覧で確かめてください`
-      : "はじめてのお客様として、顧客一覧に登録します"));
+      same.length === 1 ? first.customer_id ? `専用リンクからのお申し込みです（これまでの参加 ${visits}回）`
+        : `お客様一覧の「${same[0].name}」さんとして記録します（これまでの参加 ${visits}回）`
+      : same.length > 1 ? `同じ名前のお客様が${same.length}人います。新しいお客様として記録されるので、あとでお客様一覧で確かめてください`
+      : "はじめてのお客様として、お客様一覧に登録します"));
 
     const list = el("ul", "request-dates");
     for (const row of items) {
@@ -91,35 +93,35 @@ async function showRequests() {
       const warns = [];
       if (lesson && left <= 0) warns.push("満席");
       if (lesson && lesson.date < today()) warns.push("開催日が過ぎています");
-      if (lesson && lesson.is_public === false) warns.push("非表示の予定");
+      if (lesson && lesson.is_public === false) warns.push("ページに載せていない予定");
       if (people.some((p) => p.lesson_id === row.lesson_id && sameName(p.name, row.name) && p.status !== "cancelled")) warns.push("同じ名前の参加者がいます");
       if (warns.length) line.append(el("small", "warn", warns.join("・")));
       else if (lesson) line.append(el("small", "", `残席${left}名`));
 
-      const ok = el("button", "", choose ? "この日で確定" : "確定");
+      const ok = el("button", "", choose ? "この日で予約を確定する" : "予約を確定する");
       ok.type = "button";
       ok.disabled = !lesson || left <= 0;
       ok.addEventListener("click", () => {
-        const extra = choose ? "\nほかの日の希望は自動で片付きます。" : "";
-        if (!confirm(`${row.name} さんを ${dayLabel(lesson.date)} の参加者に確定しますか？${extra}`)) return;
+        const extra = choose ? "\n選んでいたほかの日は、自動で取り下げます。" : "";
+        if (!confirm(`${row.name} さんの ${dayLabel(lesson.date)} の予約を確定しますか？${extra}`)) return;
         ok.disabled = true;
         // 確定のたびに顧客一覧を読み直しているので、「全部参加したい」方の2日目以降も同じお客様になる
         const match = customersNow.filter((customer) => sameName(customer.name, row.name));
         const body = { rid: row.id, ...(match.length === 1 ? { cid: match[0].id } : {}) };
         act("rpc/approve_reservation", { method: "POST", body: JSON.stringify(body) },
-          `${row.name} さんを確定しました。LINEで確定の連絡をしてください`);
+          `${row.name} さんの予約を確定しました。LINEで連絡してください`);
       });
       line.append(ok);
       list.append(line);
     }
     card.append(list);
 
-    const skip = el("button", "skip", items.length > 1 ? "この方の希望をまとめて見送り" : "見送り");
+    const skip = el("button", "skip", items.length > 1 ? "お申し込みをまとめてお断りする" : "お断りする");
     skip.type = "button";
     skip.addEventListener("click", () => {
-      if (!confirm(`${first.name} さんの希望を見送りにしますか？（元に戻せません）`)) return;
+      if (!confirm(`${first.name} さんのお申し込みをお断りしますか？（元に戻せません）`)) return;
       act(`reservations?id=in.(${items.map((r) => r.id).join(",")})`, { method: "DELETE" },
-        "見送りにしました。LINEでお返事をしてください");
+        "取り下げました。LINEでお返事をしてください");
     });
     card.append(skip);
     requests.append(card);
@@ -150,7 +152,7 @@ function showCancels(cancels, people) {
 
     // 同じお名前（空白は無視）の参加者。いなければ、その日の参加者から選べるようにする
     const inLesson = people.filter((p) => p.lesson_id === row.lesson_id && p.status === "confirmed");
-    const same = inLesson.filter((p) => sameName(p.name, row.name));
+    const same = inLesson.filter((p) => (row.participant_id ? p.id === row.participant_id : sameName(p.name, row.name)));
     const choices = same.length ? same : inLesson;
     if (!same.length) {
       card.append(el("p", "warn-text", inLesson.length
@@ -159,22 +161,22 @@ function showCancels(cancels, people) {
     }
     const list = el("div", "cancel-choices");
     for (const person of choices) {
-      const ok = el("button", "", `${person.name} さんをキャンセルにする`);
+      const ok = el("button", "", `${person.name} さんの参加を取り消す`);
       ok.type = "button";
       ok.addEventListener("click", () => {
-        if (!confirm(`${person.name} さんを ${lesson ? dayLabel(lesson.date) : ""} のキャンセルにしますか？\n席が1つ空きます。`)) return;
+        if (!confirm(`${person.name} さんの ${lesson ? dayLabel(lesson.date) : ""} の参加を取り消しますか？\n席が1つ空きます。`)) return;
         ok.disabled = true;
         act("rpc/approve_cancel", { method: "POST", body: JSON.stringify({ rid: row.id, pid: person.id }) },
-          `${person.name} さんをキャンセルにしました。LINEで受付のお知らせをしてください`);
+          `${person.name} さんの参加を取り消しました。LINEで受け付けたことをお知らせしてください`);
       });
       list.append(ok);
     }
     card.append(list);
-    const skip = el("button", "skip", "見送り（キャンセルにしない）");
+    const skip = el("button", "skip", "取り消さずに片付ける");
     skip.type = "button";
     skip.addEventListener("click", () => {
-      if (!confirm(`${row.name} さんのキャンセルの連絡を見送りにしますか？（元に戻せません）`)) return;
-      act(`cancel_requests?id=eq.${row.id}`, { method: "DELETE" }, "見送りにしました。LINEでお返事をしてください");
+      if (!confirm(`${row.name} さんの参加はそのままにして、この連絡を片付けますか？`)) return;
+      act(`cancel_requests?id=eq.${row.id}`, { method: "DELETE" }, "取り下げました。LINEでお返事をしてください");
     });
     card.append(skip);
     requests.append(card);

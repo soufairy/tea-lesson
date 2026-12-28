@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.23">
+<link rel="stylesheet" href="style.css?v=0.24">
 </head>
 <body class="public">
 <header class="site-header">
@@ -17,7 +17,7 @@
 <main>
   <section class="top">
     <h1>紅茶レッスンのご案内</h1>
-    <p>テーマごとに、候補日と残席をご覧いただけます。</p>
+    <p>気になるレッスンを選ぶと、<br>内容と空き状況が見られます。</p>
   </section>
 
   <ul id="list"></ul>
@@ -26,8 +26,34 @@
   <a id="archive-open" class="archive-open" href="#archive" hidden>これまでのレッスンを見る</a>
   <section id="archive" class="archive">
     <h2>これまでのレッスン</h2>
-    <p class="hint">これまでに開催したレッスンのテーマです。</p>
+    <p class="hint">これまでに開いたレッスンです。写真を押すと大きく見られます。</p>
     <ul id="archive-list"></ul>
+  </section>
+  <!-- ご案内（#guide）：一日の流れと持ち物。文章は管理画面の「ご案内を編集」で書く -->
+  <section id="guide" class="guide">
+    <h2>レッスンのご案内</h2>
+    <div id="guide-body"></div>
+    <div class="guide-card">
+      <h3>会場への行き方</h3>
+      <p>ご予約が確定した方の<a href="mypage.html">マイページ</a>に表示します。</p>
+    </div>
+    <div class="guide-card">
+      <h3>キャンセルするとき</h3>
+      <p>キャンセル料はかかりません。開催日の2週間前までは、<a href="mypage.html">マイページ</a>からご連絡いただけます。それ以降は、LINEで直接ご連絡ください。</p>
+    </div>
+    <div class="guide-card">
+      <h3>お問い合わせ</h3>
+      <div class="sns">
+        <a class="sns-link" href="https://www.instagram.com/mallow.garden.tea/" target="_blank" rel="noopener" aria-label="Instagram（新しいタブで開きます）">
+          <img src="images/instagram.png" alt="" width="44" height="44">
+          <span>Instagram</span>
+        </a>
+        <a class="sns-link" href="https://line.me/R/ti/p/@zgr4486z" target="_blank" rel="noopener" aria-label="LINE（新しいタブで開きます）">
+          <img src="images/line.png" alt="" width="44" height="44">
+          <span>LINE</span>
+        </a>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -41,7 +67,7 @@
 <footer class="site-footer">
   <p class="footer-brand">Mallow Garden</p>
   <p>横浜山手 Tea &amp; Flower Salon<br>紅茶とハーブと花で彩る、やさしい時間</p>
-  <p class="footer-note">ご紹介・お会いしたことのある方限定の教室です。<br>ご質問・お申し込みは、LINEまたはInstagramからどうぞ。</p>
+  <p class="footer-note">ご紹介・お会いしたことのある方限定の教室です。</p>
   <div class="sns">
     <a class="sns-link" href="https://www.instagram.com/mallow.garden.tea/" target="_blank" rel="noopener" aria-label="Instagram（新しいタブで開きます）">
       <img src="images/instagram.png" alt="" width="44" height="44">
@@ -52,12 +78,19 @@
       <span>LINE</span>
     </a>
   </div>
-  <p><a href="cancel.html">キャンセルのご連絡</a>（開催日の2週間前まで。それ以降はLINEで直接）</p>
-  <p class="footer-small"><a href="admin.html">管理者の方</a>　<small>v0.23</small></p>
+  <p class="footer-small"><a href="admin.html">管理者の方</a>　<small>v0.24</small></p>
 </footer>
 
-<script src="carousel.js?v=0.23"></script>
-<script src="public.js?v=0.23"></script>
-<script src="pages.js?v=0.23"></script>
+<!-- 画面の下のタブ（お客様向けの全ページ共通） -->
+<nav class="site-tabs" aria-label="メニュー">
+  <a href="#" data-tab="lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h12v4a6 6 0 0 1-12 0zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M4 21h12M8 3v3M12 3v3"/></svg><span>レッスン</span></a>
+  <a href="mypage.html" data-tab="mypage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>マイページ</span></a>
+  <a href="#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
+</nav>
+
+<script src="carousel.js?v=0.24"></script>
+<script src="guide.js?v=0.24"></script>
+<script src="public.js?v=0.24"></script>
+<script src="pages.js?v=0.24"></script>
 </body>
 </html>

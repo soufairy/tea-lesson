@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マイページ｜Mallow Garden</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css?v=0.24">
+</head>
+<body class="public">
+<header class="site-header">
+  <a class="brand" href="./">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
+</header>
+<main>
+  <p id="loading" class="loading" role="status">読み込み中…</p>
+
+  <!-- 専用リンクをまだ開いていないとき -->
+  <section id="guest" class="sheet" hidden>
+    <h1 class="sheet-title">マイページ</h1>
+    <p id="guest-text">LINEでお送りする専用リンクから開くと、ご予約の確認やキャンセルのご連絡ができます。</p>
+    <p class="hint">リンクが見つからないときは、LINEでお気軽にお知らせください。</p>
+    <a class="apply" href="https://line.me/R/ti/p/@zgr4486z" target="_blank" rel="noopener">LINEを開く</a>
+  </section>
+
+  <div id="mine" hidden>
+    <header class="my-head"><h1 id="hello"></h1></header>
+    <p id="news" class="notice-box calm" role="status" hidden></p>
+    <section id="waiting" class="my-section" hidden><h2>お返事をお待ちください</h2><ul class="my-list"></ul></section>
+    <section class="my-section"><h2>これからのご予約</h2><ul id="coming" class="my-list"></ul></section>
+    <section id="access" class="my-section" hidden><h2>会場への行き方</h2><p class="guide-text"></p></section>
+    <section id="prepare" class="my-section" hidden><h2>当日のご案内</h2><div id="prepare-body"></div></section>
+    <section id="history" class="my-section" hidden><h2>これまでに参加したレッスン</h2><ul class="my-list"></ul></section>
+    <button id="forget" class="quiet" type="button">この端末からマイページを消す</button>
+  </div>
+</main>
+
+<!-- キャンセルの確認（モーダル） -->
+<dialog id="cancel-dialog" aria-labelledby="cancel-title">
+  <form id="cancel-form">
+    <h2 id="cancel-title">このご予約をキャンセルしますか？</h2>
+    <p id="cancel-what" class="cancel-what"></p>
+    <p><label><span>ひとこと<span class="optional">任意</span></span><input id="cancel-note" maxlength="100"></label></p>
+    <p class="hint">キャンセル料はかかりません。受け付けたら、LINEでお知らせします。</p>
+    <p class="dialog-note" id="cancel-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button id="cancel-close" type="button" autofocus>予約を残す</button>
+      <button id="cancel-send">連絡する</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="site-footer">
+  <p class="footer-brand">Mallow Garden</p>
+  <p>横浜山手 Tea &amp; Flower Salon</p>
+  <div class="sns">
+    <a class="sns-link" href="https://www.instagram.com/mallow.garden.tea/" target="_blank" rel="noopener" aria-label="Instagram（新しいタブで開きます）">
+      <img src="images/instagram.png" alt="" width="44" height="44">
+      <span>Instagram</span>
+    </a>
+    <a class="sns-link" href="https://line.me/R/ti/p/@zgr4486z" target="_blank" rel="noopener" aria-label="LINE（新しいタブで開きます）">
+      <img src="images/line.png" alt="" width="44" height="44">
+      <span>LINE</span>
+    </a>
+  </div>
+</footer>
+<!-- 画面の下のタブ（お客様向けの全ページ共通） -->
+<nav class="site-tabs" aria-label="メニュー">
+  <a href="./#" data-tab="lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h12v4a6 6 0 0 1-12 0zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M4 21h12M8 3v3M12 3v3"/></svg><span>レッスン</span></a>
+  <a href="mypage.html" data-tab="mypage" class="active" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>マイページ</span></a>
+  <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
+</nav>
+
+<script src="mine.js?v=0.24"></script>
+<script src="guide.js?v=0.24"></script>
+<script src="mypage.js?v=0.24"></script>
+</body>
+</html>

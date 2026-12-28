@@ -207,7 +207,10 @@ async function showLessons() {
     // 新しい表示が全部できてから入れ替える（押すたびに画面が消えたり、位置が飛んだりしない）
     list.replaceChildren(...items);
     loaded = true;
-    if (isAdmin) showTodo(coming);
+    if (isAdmin) {
+      showAgenda(coming, people ?? []);
+      showTodo(coming);
+    }
   } catch (error) {
     console.error(error);
     list.textContent = "日程を読み込めませんでした。時間をおいて開き直してください";
@@ -270,6 +273,68 @@ function pastItem(theme, dates, people) {
   item.append(card, toggle, tools);
   return item;
 }
+
+// ===== 日付順の予定（v0.24）：いつ、誰が来るかを、開かずに見られる =====
+const isUnnamed = (person) => !person.customer_id && person.name === "（名前未登録）";
+function namesButton(lesson, unnamed) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = unnamed ? "お名前をまとめて入力" : "まとめて追加";
+  button.addEventListener("click", () => openNames(lesson));
+  return button;
+}
+function showAgenda(coming, people) {
+  const make = (tag, className, text) =>
+    Object.assign(document.createElement(tag), { className, ...(text === undefined ? {} : { textContent: text }) });
+  const parts = [];
+  let month = "";
+  for (const lesson of coming) {
+    const key = lesson.date.slice(0, 7);
+    if (key !== month) {
+      month = key;
+      parts.push(make("h2", "agenda-month", monthName(key)));
+    }
+    const mine = people.filter((person) => person.lesson_id === lesson.id && person.status === "confirmed");
+    const unnamed = mine.filter(isUnnamed).length;
+    const left = lesson.capacity - lesson.booked;
+    const card = make("article", "agenda-card");
+    const head = make("div", "agenda-head");
+    head.append(
+      make("strong", "day", dayLabel(lesson.date)),
+      make("span", left <= 0 ? "seats full" : left <= 2 ? "seats few" : "seats", `${lesson.booked}/${lesson.capacity}名${left <= 0 ? "・満席" : ""}`)
+    );
+    card.append(head, make("p", "agenda-theme", lesson.theme));
+    if (lesson.is_public === false) card.append(make("span", "secret", "ページに載せていません"));
+    const who = make("p", "who-comes");
+    for (const person of mine.filter((person) => !isUnnamed(person))) {
+      const chip = make(person.customer_id ? "a" : "span", "who-chip", person.name);
+      if (person.customer_id) chip.href = `#customer-${person.customer_id}`;
+      who.append(chip);
+    }
+    if (unnamed) who.append(make("span", "who-chip unnamed", `名前未登録 ${unnamed}名`));
+    if (!mine.length) who.textContent = "まだ参加者はいません";
+    const row = make("div", "row");
+    if (unnamed || left > 0) row.append(namesButton(lesson, unnamed));
+    const more = make("a", "button-link", "参加者・内容を直す");
+    more.href = "#" + encodeURIComponent(lesson.theme);
+    more.addEventListener("click", () => openIds.add(lesson.id)); // 移った先で、この日の参加者を開いておく
+    more.addEventListener("click", () => setTimeout(showLessons));
+    row.append(more);
+    card.append(who, row);
+    parts.push(card);
+  }
+  if (!coming.length) parts.push(make("p", "hint", "これからの予定はありません。「＋ 予定を追加」から登録できます。"));
+  document.getElementById("agenda").replaceChildren(...parts);
+}
+document.getElementById("lesson-switch").addEventListener("click", (event) => {
+  const by = event.target.dataset?.by;
+  if (!by) return;
+  document.body.dataset.lessons = by;
+  for (const chip of document.querySelectorAll("#lesson-switch .chip")) {
+    chip.classList.toggle("on", chip.dataset.by === by);
+    chip.setAttribute("aria-pressed", String(chip.dataset.by === by));
+  }
+});
 
 // v0.9：同じテーマの予定をひとまとめにする（届いた順を保つ）
 function byTheme(lessons) {
@@ -400,7 +465,7 @@ function themeCard(theme, dates, people, isAdmin) {
     if (isAdmin && lesson.is_public === false) {
       const badge = document.createElement("span");
       badge.className = "secret";
-      badge.textContent = "非表示";
+      badge.textContent = "ページに載せていません";
       day.append(badge);
     }
 
@@ -581,9 +646,9 @@ function dateTools(lesson, people) {
         out.addEventListener("click", () => openPerson(lesson, person));
       } else {
         // v0.17：消さずに「キャンセル」として記録を残す
-        out.textContent = "キャンセル";
+        out.textContent = "参加を取り消す";
         out.addEventListener("click", () => {
-          if (confirm(`${person.name} さんを ${dayLabel(lesson.date)} のキャンセルにしますか？\n（記録は残り、席が1つ空きます）`)) {
+          if (confirm(`${person.name} さんの ${dayLabel(lesson.date)} の参加を取り消しますか？\n（キャンセルとして記録が残り、席が1つ空きます）`)) {
             save(`participants?id=eq.${person.id}`, "PATCH", { status: "cancelled", cancelled_at: new Date().toISOString() });
           }
         });
@@ -606,7 +671,11 @@ function dateTools(lesson, people) {
     button.textContent = full ? "満席です" : "＋ 参加者を追加";
     button.disabled = full;
     button.addEventListener("click", () => openPerson(lesson));
-    box.append(button);
+    const both = document.createElement("div");
+    both.className = "row";
+    both.append(button);
+    if (unnamed || !full) both.append(namesButton(lesson, unnamed));
+    box.append(both);
     tools.append(box);
   }
 
@@ -640,7 +709,7 @@ function dateTools(lesson, people) {
   remove.textContent = "予定を削除";
   remove.addEventListener("click", () => {
     const extra = people ? "参加者の登録も一緒に消えます。" : "";
-    if (confirm(`${lesson.date} の予定を削除しますか？${extra}元に戻せません。`)) {
+    if (confirm(`${dayLabel(lesson.date)} の予定を削除しますか？${extra}元に戻せません。`)) {
       if (editingId === lesson.id) stopEdit(); // 編集中の予定を消すなら編集もやめる
       save(`lessons?id=eq.${lesson.id}`, "DELETE");
     }
@@ -650,11 +719,11 @@ function dateTools(lesson, people) {
     const shown = lesson.is_public !== false;
     const toggle = document.createElement("button");
     toggle.type = "button";
-    toggle.textContent = shown ? "お客様から隠す" : "お客様に表示する";
+    toggle.textContent = shown ? "ページに載せない" : "ページに載せる";
     toggle.addEventListener("click", () => {
       const text = shown
-        ? `${dayLabel(lesson.date)} の予定を、お客様のページから隠しますか？`
-        : `${dayLabel(lesson.date)} の予定を、お客様のページに表示しますか？`;
+        ? `${dayLabel(lesson.date)} の予定を、お客様のページに載せないようにしますか？`
+        : `${dayLabel(lesson.date)} の予定を、お客様のページに載せますか？`;
       if (confirm(text)) save(`lessons?id=eq.${lesson.id}`, "PATCH", { is_public: !shown });
     });
     row.append(toggle);
@@ -789,7 +858,7 @@ add.addEventListener("submit", async (event) => {
   addSubmit.disabled = true;
   let themeId;
   try {
-    themeId = await themeIdFor(data.theme, data.description.trim(), (data.details ?? "").trim());
+    themeId = await themeIdFor(data.theme, data.description.trim(), (data.details ?? "").trim(), loadedTheme === data.theme);
   } catch (error) {
     console.error(error);
     addSubmit.disabled = false;
@@ -814,15 +883,16 @@ add.addEventListener("submit", async (event) => {
 });
 
 // v0.17：テーマ名からテーマを探し、なければ作る。説明が変わっていれば書き換える
-async function themeIdFor(name, description, details = "") {
+// allowEmpty：今の説明・詳細が入力欄に出ていた場合だけ、空にする変更も受け付ける
+async function themeIdFor(name, description, details = "", allowEmpty = false) {
   const res = await api(`/rest/v1/themes?select=id,description,details&name=eq.${encodeURIComponent(name)}`);
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   const found = (await res.json())[0];
   if (found) {
-    // 説明と詳細は、空でない値が入っていて、今と違うときだけ書き換える
+    // 説明と詳細は、今と違うときだけ書き換える
     const change = {};
-    if (description && description !== found.description) change.description = description;
-    if (details && details !== found.details) change.details = details;
+    if ((description || allowEmpty) && description !== found.description) change.description = description;
+    if ((details || allowEmpty) && details !== found.details) change.details = details;
     if (Object.keys(change).length) {
       const patch = await api(`/rest/v1/themes?id=eq.${found.id}`, {
         method: "PATCH",
@@ -837,6 +907,19 @@ async function themeIdFor(name, description, details = "") {
   return (await created.json())[0].id;
 }
 
+// v0.24：入力欄に「今の説明・詳細」を出しているテーマの名前。空にして保存してよいかの判断に使う
+let loadedTheme = null;
+function fillTheme(lesson) {
+  add.elements.description.value = lesson.description ?? "";
+  add.elements.details.value = lesson.details ?? "";
+  loadedTheme = lesson.theme;
+}
+// 追加のときに今あるテーマを選んだら、説明・詳細も出す（書きかけがあるときは上書きしない）
+add.elements.theme.addEventListener("change", () => {
+  const known = lessonsNow.find((lesson) => lesson.theme === add.elements.theme.value.trim());
+  if (known && !add.elements.description.value.trim() && !add.elements.details.value.trim()) fillTheme(known);
+});
+
 // 追加フォームを「編集」用に切り替えて使い回す
 function startEdit(lesson) {
   editingId = lesson.id;
@@ -848,9 +931,8 @@ function startEdit(lesson) {
   add.elements.end.value = lesson.end.slice(0, 5);
   add.elements.fee.value = lesson.fee;
   add.elements.is_public.checked = lesson.is_public !== false;
-  add.elements.description.value = lesson.description ?? "";
-  add.elements.details.value = lesson.details ?? "";
-  addTitle.textContent = `予定を編集（${lesson.date}）`;
+  fillTheme(lesson);
+  addTitle.textContent = `予定を編集（${dayLabel(lesson.date)}）`;
   document.getElementById("extra-dates").replaceChildren();
   document.getElementById("add-date").hidden = true; // 編集は1日ずつ
   addSubmit.textContent = "更新する";
@@ -861,6 +943,7 @@ function startEdit(lesson) {
 // フォームを「追加」用に戻す
 function stopEdit() {
   editingId = null;
+  loadedTheme = null;
   add.reset();
   document.getElementById("extra-dates").replaceChildren();
   document.getElementById("add-date").hidden = false;
@@ -870,7 +953,9 @@ function stopEdit() {
   if (addDialog.open) addDialog.close();
 }
 
-addCancel.addEventListener("click", stopEdit);
+addCancel.addEventListener("click", () => {
+  if (canClose(addDialog)) stopEdit();
+});
 
 // ===== モーダル（v0.14） =====
 // 表示・非表示の項目がDBにあるか（visibility.sql の実行前は false）
@@ -888,13 +973,28 @@ function openDialog(dialog) {
   document.getElementById("theme-list").replaceChildren(...names.map((name) => new Option(name)));
   dialog.querySelector(".dialog-note").textContent = "";
   dialog.showModal();
+  rememberForm(dialog);
 }
-// 外側の暗い所を押したら閉じる
-for (const dialog of [addDialog, personDialog]) {
+// v0.24：書きかけのまま、外側・Escキー・「やめる」で閉じようとしたら確かめる
+const formAtOpen = new WeakMap();
+const formText = (dialog) => JSON.stringify([...new FormData(dialog.querySelector("form"))]);
+function rememberForm(dialog) {
+  formAtOpen.set(dialog, formText(dialog));
+}
+function canClose(dialog) {
+  return formAtOpen.get(dialog) === formText(dialog) || confirm("書いた内容は保存されていません。閉じてもよいですか？");
+}
+function guardDialog(dialog, close = () => dialog.close()) {
   dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog && canClose(dialog)) close();
+  });
+  dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    if (canClose(dialog)) close();
   });
 }
+guardDialog(addDialog, () => stopEdit());
+guardDialog(personDialog);
 // Escキーや外側で閉じたときも、編集の状態を戻す
 addDialog.addEventListener("close", () => {
   if (editingId !== null) stopEdit();
@@ -923,8 +1023,7 @@ document.getElementById("add-date").addEventListener("click", () => {
 function openAddForTheme(lesson) {
   stopEdit();
   add.elements.theme.value = lesson.theme;
-  add.elements.description.value = lesson.description ?? "";
-  add.elements.details.value = lesson.details ?? "";
+  fillTheme(lesson);
   add.elements.start.value = lesson.start.slice(0, 5);
   add.elements.end.value = lesson.end.slice(0, 5);
   add.elements.capacity.value = lesson.capacity;
@@ -953,7 +1052,9 @@ function openPerson(lesson, placeholder = null) {
   openDialog(personDialog);
   personForm.elements.name.focus();
 }
-document.getElementById("person-cancel").addEventListener("click", () => personDialog.close());
+document.getElementById("person-cancel").addEventListener("click", () => {
+  if (canClose(personDialog)) personDialog.close();
+});
 personForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = personForm.elements.name.value.trim();
@@ -963,7 +1064,7 @@ personForm.addEventListener("submit", async (event) => {
   );
   if (same && !confirm(`${name} さんは、この日の参加者にすでにいます。もう1人追加しますか？`)) return;
   if (customersNow.filter((customer) => sameName(customer.name, name)).length > 1) {
-    say(`「${name}」さんが顧客一覧に複数います。いちばん上の方と結びつけます`);
+    say(`「${name}」さんがお客様一覧に複数います。いちばん上の方と結びつけます`);
   }
   const button = personForm.querySelector("button:not([type])");
   button.disabled = true;
@@ -982,6 +1083,102 @@ personForm.addEventListener("submit", async (event) => {
     : await save("participants", "POST", { lesson_id: personLessonId, name, note, customer_id: customerId, notified: true });
   button.disabled = false;
   if (ok) personDialog.close();
+});
+
+// ===== お名前のまとめ入力（v0.24） =====
+const namesDialog = document.getElementById("names-dialog");
+const namesForm = document.getElementById("names-form");
+let namesLesson = null;
+const typedNames = () => namesForm.elements.names.value.split("\n").map((name) => name.trim()).filter(Boolean);
+function namesRoom(lesson) {
+  const mine = (peopleNow ?? []).filter((person) => person.lesson_id === lesson.id && person.status === "confirmed");
+  return { mine, room: mine.filter(isUnnamed).length + Math.max(0, lesson.capacity - mine.length) };
+}
+function drawNamesRoom() {
+  const { room } = namesRoom(namesLesson);
+  document.getElementById("names-room").textContent = `あと${room}名まで入れられます（いま${typedNames().length}名）`;
+}
+function openNames(lesson) {
+  namesLesson = lesson;
+  namesForm.reset();
+  document.getElementById("names-title").textContent = `${dayLabel(lesson.date)} のお名前`;
+  const { mine } = namesRoom(lesson);
+  const known = customersNow.filter((customer) => !mine.some((person) => person.customer_id === customer.id));
+  document.getElementById("names-known").hidden = !known.length;
+  document.getElementById("names-chips").replaceChildren(...known.map((customer) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = customer.name;
+    chip.addEventListener("click", () => {
+      if (typedNames().some((name) => sameName(name, customer.name))) return;
+      namesForm.elements.names.value = [...typedNames(), customer.name].join("\n") + "\n";
+      drawNamesRoom();
+    });
+    return chip;
+  }));
+  drawNamesRoom();
+  openDialog(namesDialog);
+  namesForm.elements.names.focus();
+}
+namesForm.elements.names.addEventListener("input", drawNamesRoom);
+guardDialog(namesDialog);
+document.getElementById("names-cancel").addEventListener("click", () => {
+  if (canClose(namesDialog)) namesDialog.close();
+});
+namesForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const names = typedNames();
+  const { room } = namesRoom(namesLesson);
+  if (!names.length) return say("お名前を入れてください");
+  if (names.length > room) return say(`あと${room}名までです。${names.length - room}名減らしてください`);
+  const button = namesForm.querySelector("button:not([type])");
+  button.disabled = true;
+  try {
+    const res = await api("/rest/v1/rpc/register_names", { method: "POST", body: JSON.stringify({ lid: namesLesson.id, names }) });
+    if (res.ok) {
+      namesDialog.close();
+      say(`${names.length}名を登録しました`);
+      await showLessons();
+    } else {
+      const error = await res.json().catch(() => ({}));
+      say(error.code === "P0001" ? error.message : "登録できませんでした。もう一度お試しください");
+    }
+  } catch (error) {
+    console.error(error);
+    say("通信に失敗しました。もう一度お試しください");
+  }
+  button.disabled = false;
+});
+
+// ===== ご案内の編集（v0.24） =====
+const guideDialog = document.getElementById("guide-dialog");
+const guideForm = document.getElementById("guide-form");
+document.getElementById("guide-open").addEventListener("click", async () => {
+  try {
+    const res = await api("/rest/v1/guide?select=flow,items,access");
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+    const guide = (await res.json())[0];
+    if (!guide) throw new Error("ご案内を読めません");
+    for (const key of ["flow", "items", "access"]) guideForm.elements[key].value = guide[key];
+    openDialog(guideDialog);
+  } catch (error) {
+    console.error(error);
+    say("ご案内を読み込めませんでした。もう一度お試しください");
+  }
+});
+guardDialog(guideDialog);
+document.getElementById("guide-cancel").addEventListener("click", () => {
+  if (canClose(guideDialog)) guideDialog.close();
+});
+guideForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = guideForm.querySelector("button:not([type])");
+  button.disabled = true;
+  const body = { updated_at: new Date().toISOString() };
+  for (const key of ["flow", "items", "access"]) body[key] = guideForm.elements[key].value.trim();
+  if (await save("guide?id=eq.1", "PATCH", body)) guideDialog.close();
+  button.disabled = false;
 });
 
 // ===== 写真（v0.11） =====
@@ -1163,7 +1360,7 @@ function showSales(lessons) {
     }
     const csv = document.createElement("button");
     csv.type = "button";
-    csv.textContent = `${monthName(pick)}のCSVをダウンロード`;
+    csv.textContent = `${monthName(pick)}の表を保存（Excel用）`;
     csv.addEventListener("click", () => downloadCsv(month.lessons, pick));
     view.append(back, title, total, list, csv);
   } else {
@@ -1194,7 +1391,7 @@ function showSales(lessons) {
     }
     const csv = document.createElement("button");
     csv.type = "button";
-    csv.textContent = "すべての月のCSVをダウンロード";
+    csv.textContent = "すべての月の表を保存（Excel用）";
     csv.addEventListener("click", () => downloadCsv(lessons));
     view.append(title, note, list, csv);
   }
@@ -1319,11 +1516,11 @@ function lastMonth() {
 }
 
 const TODO_GROUPS = {
-  request: { title: "参加希望", level: 0 },
+  request: { title: "お申し込み", level: 0 },
   cancel: { title: "キャンセルの連絡", level: 0 },
   notify: { title: "確定の連絡", level: 0 },
   prep: { title: "もうすぐのレッスン", level: 1 },
-  hidden: { title: "非表示のままの予定", level: 1 },
+  hidden: { title: "ページに載せていない予定", level: 1 },
   report: { title: "月はじめの確認", level: 1 },
   invite: { title: "残席の案内", level: 2 },
   photo: { title: "写真がまだないテーマ", level: 3 },
@@ -1356,7 +1553,7 @@ async function showTodo(coming) {
     const res = await api("/rest/v1/reservations?select=*");
     if (res.ok) {
       const count = new Set((await res.json()).map((row) => row.request_id ?? row.id)).size;
-      if (count) tasks.push({ group: "request", text: `${count}件の参加希望`, sub: "確定か見送りを選んで、LINEで返事をしましょう", href: "#requests" });
+      if (count) tasks.push({ group: "request", text: `${count}件のお申し込み`, sub: "内容を確かめて、LINEで返事をしましょう", href: "#requests" });
     }
   } catch (error) {
     console.error(error);
@@ -1367,7 +1564,7 @@ async function showTodo(coming) {
     const res = await api("/rest/v1/cancel_requests?select=id");
     if (res.ok) {
       const count = (await res.json()).length;
-      if (count) tasks.push({ group: "cancel", text: `${count}件のキャンセルの連絡`, sub: "確かめてキャンセルにし、LINEで受付のお知らせをしましょう", href: "#requests" });
+      if (count) tasks.push({ group: "cancel", text: `${count}件のキャンセルの連絡`, sub: "確かめて、LINEで返事をしましょう", href: "#requests" });
     }
   } catch (error) {
     console.error(error);
@@ -1398,8 +1595,8 @@ async function showTodo(coming) {
       // リマインドを送ったら、その回は出さない
       if (!doneAt("remind", lesson.id)) {
         tasks.push({
-          group: "prep", text: lesson.theme, sub: `${when}（あと${days}日）・参加${lesson.booked}名：準備とリマインド`, href,
-          action: { label: "リマインドした", run: () => markDone("remind", lesson.id) },
+          group: "prep", text: lesson.theme, sub: `${when}（あと${days}日）・参加${lesson.booked}名：準備と、参加者への連絡`, href,
+          action: { label: "連絡した", run: () => markDone("remind", lesson.id) },
         });
       }
     } else if (days <= 21 && left > 0) {
@@ -1422,9 +1619,9 @@ async function showTodo(coming) {
     tasks.push({
       group: "report",
       text: `先月（${month.label}）の売上`,
-      sub: "確認して、CSVを保存しましょう",
+      sub: "金額を確かめて、表を保存しましょう",
       action: {
-        label: "CSVを保存",
+        label: "表を保存",
         run: () => {
           downloadCsv(lastMonthLessons, month.key);
           markDone("report", month.key);
@@ -1480,7 +1677,7 @@ async function showTodo(coming) {
         button.type = "button";
         button.textContent = task.action.label;
         button.addEventListener("click", () => {
-          if (!confirm(`「${task.text}」を「${task.action.label}」にしますか？`)) return;
+          if (!confirm(`「${task.text}」を済みにしますか？`)) return;
           button.disabled = true;
           task.action.run();
         });
@@ -1504,7 +1701,7 @@ async function showTodo(coming) {
     const head = document.createElement("h3");
     head.textContent = "最近済ませたこと";
     const rows = document.createElement("ul");
-    const kinds = { invite: "残席の案内", remind: "リマインド", report: "売上の確認" };
+    const kinds = { invite: "残席の案内", remind: "参加者への連絡", report: "売上の確認" };
     for (const row of done.slice(0, 5)) {
       const lesson = lessonsNow.find((item) => String(item.id) === row.target);
       const what = row.kind === "report" ? monthName(row.target) : lesson ? `${dayLabel(lesson.date)} ${lesson.theme}` : "";

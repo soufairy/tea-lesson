@@ -1,6 +1,6 @@
 // 画面の切り替え（v0.12〜、v0.18で作り直し）
 // お客様向け（index.html）：「#」テーマの一覧 →「#テーマ名」テーマのページ、「#archive」これまでのレッスン
-// 管理画面（admin.html）：「#todo」やること、「#requests」参加希望、「#lessons」予定、
+// 管理画面（admin.html）：「#todo」やること、「#requests」申し込み、「#lessons」予定、
 //   「#テーマ名」テーマのページ、「#customers」お客様、「#sales」売上
 // 選んだ画面の名前を body の data-view に入れ、表示の切り替えは style.css が受け持つ
 const lessonList = document.getElementById("list");
@@ -11,7 +11,7 @@ const back = document.createElement("a");
 back.className = "back";
 lessonList.before(menu, back);
 
-const TITLES = { todo: "やること", requests: "参加希望", lessons: "予定", theme: "予定", customers: "お客様", sales: "売上" };
+const TITLES = { todo: "やること", requests: "申し込み", lessons: "予定", theme: "予定", customers: "お客様", sales: "売上" };
 
 function showPage() {
   const items = [...lessonList.querySelectorAll(":scope > .lesson")];
@@ -24,7 +24,7 @@ function showPage() {
 
   let view;
   if (found) view = "theme";
-  else if (!isAdminPage) view = wanted === "archive" ? "archive" : "menu";
+  else if (!isAdminPage) view = wanted === "archive" || wanted === "guide" ? wanted : "menu";
   else if (wanted === "requests") view = "requests";
   else if (wanted === "lessons") view = "lessons";
   else if (/^customers?(-\d+)?$/.test(wanted)) view = "customers";
@@ -100,6 +100,13 @@ function showPage() {
   // 管理画面：いまの画面のタブを目立たせ、ヘッダーに画面の名前を出す
   for (const tab of document.querySelectorAll(".tabs a")) {
     const on = tab.dataset.view === (view === "theme" ? "lessons" : view);
+    tab.classList.toggle("active", on);
+    if (on) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  // お客様向け：いまのタブを目立たせる
+  for (const tab of document.querySelectorAll(".site-tabs a")) {
+    const on = tab.dataset.tab === (view === "guide" ? "guide" : "lessons");
     tab.classList.toggle("active", on);
     if (on) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");

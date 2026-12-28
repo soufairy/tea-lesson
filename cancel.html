@@ -7,56 +7,21 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.23">
+<link rel="stylesheet" href="style.css?v=0.24">
 </head>
 <body class="public">
 <header class="site-header">
   <a class="brand" href="./">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
 </header>
-<header class="top"><h1>キャンセルのご連絡</h1><p>キャンセル料はかかりません。<br>このページからは、開催日の<strong>2週間前まで</strong>受け付けます。</p></header>
-<p class="notice-box">開催日まで2週間を切ったレッスンのキャンセルは、お手数ですが<strong>LINEで直接</strong>ご連絡ください。</p>
-<!-- 1. ご自分の予約を探す -->
-<form id="search" class="sheet" novalidate>
-  <h2 class="sheet-title">ご予約を探す</h2>
-  <p class="hint">お申し込みのときのお名前を入れてください。</p>
-  <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="例：山田 花子"></label></p>
-  <!-- 同じお名前の方が複数いるときだけ出す -->
-  <div id="line-box" hidden>
-    <p class="notice-box">同じお名前の方がいらっしゃるため、LINEの表示名も入れてください。</p>
-    <p><label>LINEの表示名<input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
-  </div>
-  <p class="field-error" id="search-error" aria-live="polite"></p>
-  <button id="find">ご予約を探す</button>
-</form>
-
-<!-- 2. キャンセルするレッスンを選ぶ（複数可） -->
-<form id="cancel" class="sheet" novalidate hidden>
-  <fieldset class="choices">
-    <legend>キャンセルするレッスン（複数選べます）</legend>
-    <div id="dates"></div>
-    <p class="field-error" id="dates-error" aria-live="polite"></p>
-  </fieldset>
-  <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="ご都合が合わなくなったため、など"></label></p>
-  <p class="hint">お名前・ひとことは、キャンセルの受付だけに使います。</p>
-  <div class="dialog-actions">
-    <button id="research" type="button">探し直す</button>
-    <button id="next">入力内容を確認する</button>
-  </div>
-</form>
-
-<!-- 送信前の確認 -->
-<section id="confirm" class="sheet" hidden>
-  <h2 class="sheet-title">この内容で送りますか？</h2>
-  <dl class="summary" id="summary"></dl>
-  <p class="hint">送信したあと、キャンセルの受付が済んだらLINEでお知らせします。</p>
-  <div class="dialog-actions">
-    <button id="back" type="button">戻って直す</button>
-    <button id="send" type="button">送信する</button>
-  </div>
-</section>
-
-<p id="result" role="status"></p>
-<p class="links"><a href="./">← 日程のページへ</a></p>
+<main>
+  <section class="sheet">
+    <h1 class="sheet-title">キャンセルのご連絡</h1>
+    <p>キャンセル料はかかりません。</p>
+    <p>開催日の2週間前までは、マイページからご連絡いただけます。それ以降や、専用リンクをお持ちでない方は、LINEで直接ご連絡ください。</p>
+    <a class="apply" href="mypage.html">マイページを開く</a>
+    <a class="apply line" href="https://line.me/R/ti/p/@zgr4486z" target="_blank" rel="noopener">LINEで連絡する</a>
+  </section>
+</main>
 <footer class="site-footer">
   <p class="footer-brand">Mallow Garden</p>
   <p>横浜山手 Tea &amp; Flower Salon</p>
@@ -71,132 +36,11 @@
     </a>
   </div>
 </footer>
-<script>
-const URL_BASE = "https://rvrlmehifqgyafqtsduq.supabase.co/rest/v1/";
-const KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
-const $ = (id) => document.getElementById(id);
-const dayLabel = (text) => {
-  const [y, m, d] = text.split("-").map(Number);
-  return `${m}月${d}日（${"日月火水木金土"[new Date(y, m - 1, d).getDay()]}）`;
-};
-// 今日から2週間後の日付。これより前の日程は、ページからは受け付けない（データベースでも同じ決まり）
-function limitDate() {
-  const d = new Date();
-  d.setDate(d.getDate() + 14);
-  return d.toLocaleDateString("sv-SE");
-}
-let found = [];
-const picked = () => [...document.querySelectorAll("#dates input:checked")].map((box) => found.find((b) => String(b.lesson_id) === box.value));
-const show = (id) => ["search", "cancel", "confirm"].forEach((name) => ($(name).hidden = name !== id));
-
-// 1. お名前とLINEの表示名の両方が一致した予約を探す
-$("search").addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const name = $("name").value.trim();
-  const askLine = !$("line-box").hidden;
-  const line = askLine ? $("line-name").value.trim() : "";
-  if (!name) return ($("search-error").textContent = "お名前を入れてください");
-  if (askLine && !line) return ($("search-error").textContent = "LINEの表示名も入れてください");
-  $("search-error").textContent = "";
-  $("find").disabled = true;
-  $("result").textContent = "";
-  try {
-    const res = await fetch(`${URL_BASE}rpc/find_bookings`, {
-      method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json" },
-      body: JSON.stringify(line ? { p_name: name, p_line: line } : { p_name: name }),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    found = await res.json();
-  } catch (error) {
-    console.error(error);
-    $("search-error").textContent = "探せませんでした。時間をおいて、もう一度お試しください";
-    $("find").disabled = false;
-    return;
-  }
-  $("find").disabled = false;
-  // 同じお名前の方が複数いるときは、LINEの表示名も入れてもらう
-  if (found.some((b) => b.need_line)) {
-    $("line-box").hidden = false;
-    $("line-name").focus();
-    return;
-  }
-  if (!found.length) {
-    $("search-error").textContent = askLine
-      ? "ご予約が見つかりませんでした。お名前とLINEの表示名をお確かめいただくか、LINEで直接ご連絡ください"
-      : "ご予約が見つかりませんでした。お申し込みのときのお名前をお確かめいただくか、LINEで直接ご連絡ください";
-    return;
-  }
-  // 2. 見つかった予約を選べるようにする（2週間を切った日は選べない）
-  const limit = limitDate();
-  $("dates").replaceChildren(...found.map((b) => {
-    const late = b.date < limit;
-    const label = document.createElement("label");
-    label.className = "check date-choice" + (late ? " full" : "");
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.value = b.lesson_id;
-    box.disabled = late;
-    box.addEventListener("change", () => ($("dates-error").textContent = ""));
-    const text = document.createElement("span");
-    text.textContent = `${dayLabel(b.date)}　${b.theme}`;
-    const small = document.createElement("small");
-    small.textContent = late ? "LINEでご連絡ください" : "";
-    label.append(box, text, small);
-    return label;
-  }));
-  $("next").disabled = !found.some((b) => b.date >= limit);
-  show("cancel");
-});
-$("research").addEventListener("click", () => show("search"));
-
-// 確認画面へ
-$("cancel").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (!picked().length) return ($("dates-error").textContent = "キャンセルするレッスンを選んでください");
-  const rows = [
-    ["レッスン", picked().map((b) => `${dayLabel(b.date)} ${b.theme}`).join("\n")],
-    ["お名前", $("name").value.trim()],
-    ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
-    ["ひとこと", $("note").value.trim() || "なし"],
-  ];
-  $("summary").replaceChildren(...rows.flatMap(([k, v]) => {
-    const dt = document.createElement("dt"); dt.textContent = k;
-    const dd = document.createElement("dd"); dd.textContent = v;
-    dd.style.whiteSpace = "pre-line";
-    return [dt, dd];
-  }));
-  show("confirm");
-  scrollTo(0, 0);
-});
-$("back").addEventListener("click", () => show("cancel"));
-
-// 送信（選んだレッスンの分だけ、キャンセルの連絡を送る）
-$("send").addEventListener("click", async () => {
-  $("send").disabled = true;
-  const body = picked().map((b) => ({
-    lesson_id: b.lesson_id, name: $("name").value.trim(),
-    line_name: $("line-name").value.trim(), note: $("note").value.trim(),
-  }));
-  try {
-    const res = await fetch(`${URL_BASE}cancel_requests`, {
-      method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    $("search").reset();
-    $("cancel").reset();
-    $("line-box").hidden = true;
-    show("search");
-    $("result").textContent = `キャンセルのご連絡（${body.length}件）を受け付けました。受付が済んだらLINEでお知らせします。`;
-  } catch (error) {
-    console.error(error);
-    show("cancel");
-    $("result").textContent = "送信できませんでした。開催日まで2週間を切った可能性があります。LINEで直接ご連絡ください";
-  }
-  $("send").disabled = false;
-});
-</script>
+<!-- 画面の下のタブ（お客様向けの全ページ共通） -->
+<nav class="site-tabs" aria-label="メニュー">
+  <a href="./#" data-tab="lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h12v4a6 6 0 0 1-12 0zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M4 21h12M8 3v3M12 3v3"/></svg><span>レッスン</span></a>
+  <a href="mypage.html" data-tab="mypage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>マイページ</span></a>
+  <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
+</nav>
 </body>
 </html>

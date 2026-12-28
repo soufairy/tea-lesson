@@ -8,9 +8,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.23">
+<link rel="stylesheet" href="style.css?v=0.24">
 </head>
-<body class="admin">
+<body class="admin" data-lessons="date">
 <header class="app-header">
   <a class="brand" href="#todo">Mallow Garden<small>管理画面</small></a>
   <span class="screen-title" id="screen-title"></span>
@@ -20,7 +20,7 @@
 <!-- メニュー：スマホでは画面の下のタブ、広い画面では左のサイドバー -->
 <nav class="tabs" aria-label="管理メニュー">
   <a href="#todo" data-view="todo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span>やること</span><b class="badge" id="tab-todo-count"></b></a>
-  <a href="#requests" data-view="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v10H8l-4 4z"/></svg><span>参加希望</span><b class="badge" id="tab-requests-count"></b></a>
+  <a href="#requests" data-view="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v10H8l-4 4z"/></svg><span>申し込み</span><b class="badge" id="tab-requests-count"></b></a>
   <a href="#lessons" data-view="lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>予定</span><b class="badge" id="tab-lessons-count"></b></a>
   <a href="#customers" data-view="customers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>お客様</span><b class="badge" id="tab-customers-count"></b></a>
   <a href="#sales" data-view="sales"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-6"/></svg><span>売上</span><b class="badge" id="tab-sales-count"></b></a>
@@ -50,8 +50,15 @@
 <!-- 管理者にだけ見える操作ボタン -->
 <div id="admin-bar" class="admin-bar" hidden>
   <button id="add-open" type="button">＋ 予定を追加</button>
-  <a class="bar-link" href="#customers">お客様一覧</a>
+  <button id="guide-open" type="button">ご案内を編集</button>
 </div>
+<!-- 予定の見方の切り替え -->
+<div id="lesson-switch" class="chips" role="group" aria-label="予定の見方">
+  <button type="button" class="chip on" data-by="date" aria-pressed="true">日付順</button>
+  <button type="button" class="chip" data-by="theme" aria-pressed="false">テーマごと</button>
+</div>
+<!-- 日付順の予定（誰が来るか） -->
+<div id="agenda"></div>
 <!-- 管理者用：お客様（顧客マスタ）の画面。customers.js が中身を作る -->
 <section id="customers" class="office customers" hidden></section>
 
@@ -59,7 +66,7 @@
 
 <!-- 管理者用：終わったレッスンは別の欄にまとめる -->
 <details id="past" class="office past" hidden>
-  <summary>過去のレッスン（振り返り）</summary>
+  <summary>過去のレッスン</summary>
   <p class="past-note">終わったレッスンです。お客様のページの「これまでのレッスン」にも、テーマと時期だけが表示されます。直したいときは「変更する」を押してください。</p>
   <ul id="past-list"></ul>
 </details>
@@ -113,6 +120,40 @@
   </form>
 </dialog>
 
+<!-- お名前のまとめ入力（モーダル） -->
+<dialog id="names-dialog" aria-labelledby="names-title">
+  <form id="names-form">
+    <h2 id="names-title">お名前をまとめて入力</h2>
+    <p id="names-room" class="hint"></p>
+    <p><label>お名前（1行に1人）<textarea name="names" rows="7" placeholder="山田 花子&#10;鈴木 恵"></textarea></label></p>
+    <div id="names-known" hidden>
+      <p class="hint">登録済みの方は、押すと上に入ります。</p>
+      <div id="names-chips" class="name-chips"></div>
+    </div>
+    <p class="dialog-note" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="names-cancel" type="button">やめる</button>
+      <button>登録する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ご案内の編集（モーダル） -->
+<dialog id="guide-dialog" aria-labelledby="guide-title">
+  <form id="guide-form">
+    <h2 id="guide-title">ご案内を編集</h2>
+    <p class="hint">空のままの項目は、お客様の画面に出ません。</p>
+    <p><label>一日の流れ（どなたでも見られます）<textarea name="flow" rows="6" maxlength="2000" placeholder="11:15　受付開始&#10;11:30　はじまり"></textarea></label></p>
+    <p><label>持ち物・服装（どなたでも見られます）<textarea name="items" rows="3" maxlength="1000"></textarea></label></p>
+    <p><label>会場への行き方（ご予約が確定した方だけに見えます）<textarea name="access" rows="5" maxlength="2000" placeholder="住所、最寄り駅からの道順、駐車場など"></textarea></label></p>
+    <p class="dialog-note" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="guide-cancel" type="button">やめる</button>
+      <button>保存する</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- 写真の追加の確認（モーダル） -->
 <dialog id="photo-dialog" aria-labelledby="photo-title">
   <form id="photo-form">
@@ -145,10 +186,10 @@
 <!-- 操作の結果を画面の下に数秒だけ出す場所 -->
 <p id="message" role="status"></p>
 
-<script src="carousel.js?v=0.23"></script>
-<script src="script.js?v=0.23"></script>
-<script src="requests.js?v=0.23"></script>
-<script src="customers.js?v=0.23"></script>
-<script src="pages.js?v=0.23"></script>
+<script src="carousel.js?v=0.24"></script>
+<script src="script.js?v=0.24"></script>
+<script src="requests.js?v=0.24"></script>
+<script src="customers.js?v=0.24"></script>
+<script src="pages.js?v=0.24"></script>
 </body>
 </html>

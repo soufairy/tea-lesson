@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>参加希望｜Mallow Garden</title>
+<title>参加のお申し込み｜Mallow Garden</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.23">
+<link rel="stylesheet" href="style.css?v=0.24">
 </head>
 <body class="public">
 <header class="site-header">
   <a class="brand" href="./">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
 </header>
-<header class="top"><h1>参加希望</h1><p id="theme-name" class="theme-name" hidden></p><p>送信した時点では、まだ予約は確定していません。<br>LINEでのお返事をお待ちください。</p></header>
+<header class="top"><h1>参加のお申し込み</h1><p id="theme-name" class="theme-name" hidden></p><p>送信後、LINEのお返事で<br>ご予約が確定します。</p></header>
 <form id="request" class="sheet" novalidate>
   <fieldset class="choices">
     <legend>参加できる日（複数選べます）</legend>
@@ -25,9 +25,12 @@
     <label class="check"><input type="radio" name="mode" value="any" checked> どれか1日に参加できればよい</label>
     <label class="check"><input type="radio" name="mode" value="all"> 選んだ日すべてに参加したい</label>
   </fieldset>
+  <p id="as-member" class="notice-box calm" hidden></p>
+  <div id="who-fields" class="who-fields">
   <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="例：山田 花子" aria-describedby="name-error"></label></p>
   <p class="field-error" id="name-error" aria-live="polite"></p>
-  <p><label><span>LINEの表示名<span class="optional">お名前と違う場合</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+  <p><label><span>LINEの表示名<span class="optional">お名前と違うときだけ</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+  </div>
   <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="アレルギーなど、事前に伝えたいこと"></label></p>
   <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>お名前・LINEの表示名・ひとことは、レッスンの受付と準備だけに使います。</p>
   <button id="next">入力内容を確認する</button>
@@ -37,15 +40,24 @@
 <section id="confirm" class="sheet" hidden>
   <h2 class="sheet-title">この内容で送りますか？</h2>
   <dl class="summary" id="summary"></dl>
-  <p class="hint">送信した時点では、まだ予約は確定していません。LINEでのお返事をお待ちください。</p>
+  <p class="hint">まだ予約は確定しません。LINEのお返事をお待ちください。</p>
   <div class="dialog-actions">
     <button id="back" type="button">戻って直す</button>
     <button id="send" type="button">送信する</button>
   </div>
 </section>
 
-<p id="result" role="status"></p>
-<p class="links"><a href="./">← 日程のページへ</a></p>
+<!-- 送信できたあとの画面 -->
+<section id="done" class="sheet done" hidden tabindex="-1">
+  <h2 class="sheet-title">お申し込みを受け付けました</h2>
+  <p>ありがとうございます。<br>LINEのお返事で、ご予約が確定します。</p>
+  <dl class="summary" id="done-summary"></dl>
+  <p class="hint">もう一度送る必要はありません。</p>
+  <a class="apply" href="./">レッスンの一覧へ</a>
+</section>
+
+<p id="result" role="alert"></p>
+<p class="links"><a href="./">← レッスンの一覧へ</a></p>
 <footer class="site-footer">
   <p class="footer-brand">Mallow Garden</p>
   <p>横浜山手 Tea &amp; Flower Salon</p>
@@ -60,21 +72,41 @@
     </a>
   </div>
 </footer>
+<!-- 画面の下のタブ（お客様向けの全ページ共通） -->
+<nav class="site-tabs" aria-label="メニュー">
+  <a href="./#" data-tab="lessons" class="active" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h12v4a6 6 0 0 1-12 0zM16 10h1.500a2.500 2.500 0 0 1 0 5H16M4 21h12M8 3v3M12 3v3"/></svg><span>レッスン</span></a>
+  <a href="mypage.html" data-tab="mypage"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.500"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>マイページ</span></a>
+  <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
+</nav>
+
+<script src="mine.js?v=0.24"></script>
 <script>
-const URL_BASE = "https://rvrlmehifqgyafqtsduq.supabase.co/rest/v1/";
-const KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
 const $ = (id) => document.getElementById(id);
 const theme = new URLSearchParams(location.search).get("theme");
 if (theme) {
   $("theme-name").textContent = theme;
   $("theme-name").hidden = false;
-  document.title = `${theme}｜参加希望｜Mallow Garden`;
+  document.title = `${theme}｜お申し込み｜Mallow Garden`;
 }
 const dayLabel = (text) => {
   const [y, m, d] = text.split("-").map(Number);
   return `${m}月${d}日（${"日月火水木金土"[new Date(y, m - 1, d).getDay()]}）`;
 };
 let lessons = [];
+// v0.24：専用リンクを開いたことのある方は、お名前の入力を省く
+let member = null;
+async function loadMember() {
+  if (!myToken()) return;
+  try {
+    member = await callMine("my_page");
+  } catch (error) {
+    console.error(error);
+  }
+  if (!member) return;
+  $("who-fields").hidden = true;
+  $("as-member").hidden = false;
+  $("as-member").textContent = `${member.name} さんとしてお申し込みします`;
+}
 const picked = () => [...document.querySelectorAll('#dates input:checked')].map((box) => lessons.find((l) => l.id === Number(box.value)));
 
 async function load() {
@@ -126,12 +158,12 @@ $("request").addEventListener("submit", (event) => {
   event.preventDefault();
   let ok = true;
   if (!picked().length) { $("dates-error").textContent = "参加できる日を1つ以上選んでください"; ok = false; }
-  const name = $("name").value.trim();
+  const name = member ? member.name : $("name").value.trim();
   if (!name) { $("name-error").textContent = "お名前を入力してください"; ok = false; }
   else if (name.length < 2) { $("name-error").textContent = "お名前が短すぎるようです。フルネームで入力してください"; ok = false; }
   if (!ok) return;
   const rows = [
-    ["参加できる日", picked().map((l) => dayLabel(l.date)).join("、")],
+    ["参加できる日", picked().map((l) => dayLabel(l.date) + (theme ? "" : ` ${l.theme}`)).join("\n")],
     ...(picked().length > 1 ? [["希望", document.querySelector('[name="mode"]:checked').value === "all" ? "選んだ日すべてに参加したい" : "どれか1日に参加できればよい"]] : []),
     ["お名前", name],
     ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
@@ -145,40 +177,52 @@ $("request").addEventListener("submit", (event) => {
   $("request").hidden = true;
   $("confirm").hidden = false;
   $("result").textContent = "";
+  $("done-summary").innerHTML = "";
   scrollTo(0, 0);
 });
 $("back").addEventListener("click", () => { $("confirm").hidden = true; $("request").hidden = false; });
 
 $("send").addEventListener("click", async () => {
   $("send").disabled = true;
+  $("send").textContent = "送信中…";
   const requestId = crypto.randomUUID ? crypto.randomUUID() : null;
   const wantAll = document.querySelector('[name="mode"]:checked').value === "all" && picked().length > 1;
-  const body = picked().map((l) => ({
-    lesson_id: l.id, name: $("name").value.trim(), note: $("note").value.trim(),
-    line_name: $("line-name").value.trim(),
-    ...(requestId ? { request_id: requestId } : {}), want_all: wantAll,
-  }));
   try {
-    const res = await fetch(`${URL_BASE}reservations`, {
-      method: "POST",
-      headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    $("request").reset();
+    if (member) {
+      await callMine("my_request", { p_lessons: picked().map((l) => l.id), p_want_all: wantAll, p_note: $("note").value.trim() });
+    } else {
+      const res = await fetch(`${URL_BASE}reservations`, {
+        method: "POST",
+        headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify(picked().map((l) => ({
+          lesson_id: l.id, name: $("name").value.trim(), note: $("note").value.trim(),
+          line_name: $("line-name").value.trim(),
+          ...(requestId ? { request_id: requestId } : {}), want_all: wantAll,
+        }))),
+      });
+      if (!res.ok) throw new Error(await res.text());
+    }
+    // 送れたことがはっきり分かるように、完了の画面だけにする
+    $("done-summary").replaceChildren(...$("summary").childNodes);
     $("confirm").hidden = true;
-    $("request").hidden = false;
-    $("result").textContent = "参加希望を受け付けました。確定はLINEでお知らせします。";
-    update();
+    $("done").hidden = false;
+    document.querySelector(".top").hidden = true;
+    document.querySelector(".links").hidden = true;
+    scrollTo(0, 0);
+    $("done").focus();
   } catch (error) {
     console.error(error);
     $("confirm").hidden = true;
     $("request").hidden = false;
-    $("result").textContent = "送信できませんでした。満席になった日が含まれている可能性があります。選び直すか、LINEでご連絡ください";
+    $("result").textContent = error.forUser
+      ?? "送信できませんでした。通信の状態を確かめて、もう一度お試しください。うまくいかないときは、LINEでご連絡ください。";
+    $("result").scrollIntoView({ block: "center" });
+    await load();
   }
+  $("send").textContent = "送信する";
   $("send").disabled = false;
-  await load();
 });
+loadMember();
 load();
 </script>
 </body>

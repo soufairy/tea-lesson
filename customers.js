@@ -46,8 +46,14 @@ async function showCustomers() {
   }
   for (const list of history.values()) list.sort((a, b) => b.lesson.date.localeCompare(a.lesson.date));
 
-  if (view.list) renderCustomerList(history);
-  else renderCustomerDetail(view.id, history.get(view.id) ?? []);
+  if (view.list) {
+    renderCustomerList(history);
+  } else {
+    const linkRes = await api(`/rest/v1/customer_links?select=token&customer_id=eq.${view.id}`);
+    const token = linkRes.ok ? (await linkRes.json())[0]?.token : null;
+    if (round !== customerRound) return;
+    renderCustomerDetail(view.id, history.get(view.id) ?? [], token);
+  }
   customerBox.hidden = false;
 }
 
@@ -139,7 +145,57 @@ function renderCustomerList(history) {
   customerBox.replaceChildren(node("h2", "", `お客様一覧（${all.length}名）`), search, chips, hint, list, add);
 }
 
-function renderCustomerDetail(id, visits) {
+// v0.24：お客様専用リンク（マイページ）。LINEで本人だけに送る
+function linkBox(customer, token) {
+  const box = node("section", "link-box");
+  box.append(node("h3", "", "マイページの専用リンク"));
+  const row = node("div", "row");
+  const issue = async () => {
+    const res = await api("/rest/v1/rpc/issue_customer_link", { method: "POST", body: JSON.stringify({ cid: customer.id }) });
+    say(res.ok ? "専用リンクを作りました" : "専用リンクを作れませんでした");
+    if (res.ok) await showCustomers();
+  };
+  if (!token) {
+    box.append(node("p", "hint", "ご予約の確認やキャンセルの連絡ができる、この方だけのページです。"));
+    const make = node("button", "", "専用リンクを作る");
+    make.type = "button";
+    make.addEventListener("click", issue);
+    row.append(make);
+  } else {
+    const url = new URL(`mypage.html#k=${token}`, location.href).href;
+    const text = `${customer.name} さま\nご予約の確認やキャンセルのご連絡は、こちらの専用ページをご利用ください。\n${url}\n※ご本人専用のリンクです。ほかの方には送らないでください。`;
+    box.append(node("p", "hint", "LINEで、必ずご本人に送ってください。"));
+    const area = node("textarea", "link-text");
+    area.readOnly = true;
+    area.rows = 5;
+    area.value = text;
+    area.hidden = true;
+    const copy = node("button", "primary", "LINE用の文をコピー");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        say(`コピーしました。${customer.name} さんのLINEに貼り付けてください`);
+      } catch (error) {
+        console.error(error);
+        area.hidden = false;
+        area.select();
+        say("自動でコピーできませんでした。文を長押ししてコピーしてください");
+      }
+    });
+    const again = node("button", "", "リンクを作り直す");
+    again.type = "button";
+    again.addEventListener("click", () => {
+      if (confirm("リンクを作り直しますか？\n前に送ったリンクは使えなくなります。新しいリンクを送り直してください。")) issue();
+    });
+    box.append(area);
+    row.append(copy, again);
+  }
+  box.append(row);
+  return box;
+}
+
+function renderCustomerDetail(id, visits, token) {
   const customer = customersNow.find((item) => item.id === id);
   if (!customer) {
     customerBox.replaceChildren(node("p", "hint", "このお客様は見つかりません（削除された可能性があります）"));
@@ -158,7 +214,7 @@ function renderCustomerDetail(id, visits) {
   for (const visit of visits) {
     const row = node("li", visit.status === "cancelled" ? "cancelled" : "");
     const when = visit.lesson.date < today() ? "参加" : "予定";
-    row.append(node("span", "", dayLabel(visit.lesson.date)));
+    row.append(node("span", "", `${visit.lesson.date.slice(0, 4)}年${dayLabel(visit.lesson.date)}`));
     const theme = node("a", "", visit.lesson.theme);
     theme.href = "#" + encodeURIComponent(visit.lesson.theme);
     row.append(theme);
@@ -173,14 +229,14 @@ function renderCustomerDetail(id, visits) {
   const remove = node("button", "danger", "このお客様を削除");
   remove.type = "button";
   remove.addEventListener("click", async () => {
-    if (!confirm(`${customer.name} さんを顧客一覧から削除しますか？\n参加の記録は残りますが、お客様との結びつきは外れます。元に戻せません。`)) return;
+    if (!confirm(`${customer.name} さんをお客様一覧から削除しますか？\n参加の記録は残りますが、お客様との結びつきは外れます。元に戻せません。`)) return;
     if (await save(`customers?id=eq.${customer.id}`, "DELETE")) location.hash = "#customers";
   });
   const back = node("a", "back-list", "← お客様一覧へ");
   back.href = "#customers";
   const row = node("div", "row");
   row.append(edit, remove);
-  customerBox.replaceChildren(back, title, line, summary, memo, node("h3", "", "参加の履歴"), table, row);
+  customerBox.replaceChildren(back, title, line, summary, memo, linkBox(customer, token), node("h3", "", "参加の履歴"), table, row);
 }
 
 function openCustomer(customer) {
@@ -192,6 +248,7 @@ function openCustomer(customer) {
   document.getElementById("customer-title").textContent = customer ? "お客様の情報" : "お客様を登録";
   customerDialog.querySelector(".dialog-note").textContent = "";
   customerDialog.showModal();
+  rememberForm(customerDialog);
   customerForm.elements.name.focus();
 }
 
@@ -202,16 +259,16 @@ customerForm.addEventListener("submit", async (event) => {
   const line_name = customerForm.elements.line_name.value.trim();
   if (!name) return say("お名前を入力してください");
   const twin = customersNow.find((customer) => sameName(customer.name, name) && customer.id !== editingCustomerId);
-  if (twin && !confirm(`「${name}」さんは、すでに顧客一覧にいます。別の方として登録しますか？`)) return;
+  if (twin && !confirm(`「${name}」さんは、すでにお客様一覧にいます。別の方として登録しますか？`)) return;
   const ok = editingCustomerId
     ? await save(`customers?id=eq.${editingCustomerId}`, "PATCH", { name, memo, line_name })
     : await save("customers", "POST", { name, memo, line_name });
   if (ok) customerDialog.close();
 });
-document.getElementById("customer-cancel").addEventListener("click", () => customerDialog.close());
-customerDialog.addEventListener("click", (event) => {
-  if (event.target === customerDialog) customerDialog.close();
+document.getElementById("customer-cancel").addEventListener("click", () => {
+  if (canClose(customerDialog)) customerDialog.close();
 });
+guardDialog(customerDialog); // 書きかけで閉じようとしたら確かめる
 
 addEventListener("hashchange", showCustomers);
 // 一覧が作り直されたら（保存のあとなど）、お客様の画面も作り直す
