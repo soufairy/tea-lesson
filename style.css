@@ -1069,3 +1069,24 @@ nav .price strong { color: inherit; font-size: inherit; font-weight: 400; }
 .line-name { color: var(--stone); font-family: var(--gothic); font-size: 0.75rem; font-weight: 400; }
 p.line-name { margin: -8px 0 0; font-size: 0.8125rem; }
 .request-who { display: grid; gap: 0; }
+
+/* v0.21：日程の追加 */
+.date-fields { display: grid; gap: 10px; }
+#extra-dates { display: grid; gap: 10px; }
+#extra-dates:empty { display: none; }
+.extra-date { display: flex; gap: 8px; margin: 0; }
+.extra-date button { flex: none; width: 48px; min-width: 0; padding: 0; color: var(--amber); }
+.add-date { justify-self: start; min-height: 40px; border-style: dashed; font-size: 0.875rem; }
+.add-theme-date {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 14px;
+  border: 1.5px dashed var(--cobalt);
+  background: transparent;
+  font-weight: 700;
+}
+
+/* v0.21：写真の追加の確認 */
+.photo-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px; padding-top: 6px; }
+.photo-preview .thumb, .photo-preview .thumb img { width: 100%; }
+.photo-preview .thumb img { height: auto; aspect-ratio: 3 / 4; }

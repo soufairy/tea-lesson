@@ -395,6 +395,16 @@ function themeCard(theme, dates, people, isAdmin) {
     item.append(apply);
   }
 
+  // v0.21：同じテーマの日程を足す（終わったテーマにも使える）
+  if (isAdmin) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "add-theme-date";
+    more.textContent = "＋ このテーマに日程を追加";
+    more.addEventListener("click", () => openAddForTheme(dates[dates.length - 1]));
+    item.append(more);
+  }
+
   // v0.19：写真の管理（管理者だけ）。何枚でも選べて、1枚ずつ外せる
   if (isAdmin) {
     const box = document.createElement("div");
@@ -438,7 +448,8 @@ function themeCard(theme, dates, people, isAdmin) {
     input.multiple = true; // 何枚でもまとめて選べる
     input.hidden = true;
     input.addEventListener("change", () => {
-      if (input.files.length) uploadPhotos([...input.files], dates);
+      if (input.files.length) previewPhotos([...input.files], dates);
+      input.value = ""; // 同じ写真をもう一度選べるように
     });
     pick.append(input);
     if (strip.children.length) box.append(strip);
@@ -565,9 +576,12 @@ function dateTools(lesson, people) {
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.textContent = shown ? "お客様から隠す" : "お客様に表示する";
-    toggle.addEventListener("click", () =>
-      save(`lessons?id=eq.${lesson.id}`, "PATCH", { is_public: !shown })
-    );
+    toggle.addEventListener("click", () => {
+      const text = shown
+        ? `${dayLabel(lesson.date)} の予定を、お客様のページから隠しますか？`
+        : `${dayLabel(lesson.date)} の予定を、お客様のページに表示しますか？`;
+      if (confirm(text)) save(`lessons?id=eq.${lesson.id}`, "PATCH", { is_public: !shown });
+    });
     row.append(toggle);
   }
   row.append(edit, remove);
@@ -668,8 +682,14 @@ function checkLesson(data) {
   if (!(data.capacity >= 1)) errors.push("定員は1名以上にしてください");
   if (!(data.fee >= 0)) errors.push("料金を入力してください");
   const others = lessonsNow.filter((lesson) => lesson.id !== editingId);
-  if (data.date < today()) warns.push("開催日が今日より前です");
-  if (others.some((lesson) => lesson.date === data.date)) warns.push("同じ日にほかの予定があります");
+  // v0.21：日にちは複数のことがある
+  const days = data.dates ?? [data.date];
+  if (!days.length) errors.push("開催日を選んでください");
+  if (new Set(days).size !== days.length) errors.push("同じ日にちが2回入っています");
+  for (const day of days) {
+    if (day < today()) warns.push(`${dayLabel(day)}は今日より前です`);
+    if (others.some((lesson) => lesson.date === day)) warns.push(`${dayLabel(day)}にほかの予定があります`);
+  }
   if (data.theme && !others.some((lesson) => lesson.theme === data.theme.trim())) {
     const near = others.find((lesson) => lesson.theme.replace(/\s/g, "") === data.theme.replace(/\s/g, ""));
     warns.push(near ? `「${near.theme}」と似たテーマ名です。表記をそろえると一覧でまとまります` : "新しいテーマとして登録されます");
@@ -682,7 +702,9 @@ function checkLesson(data) {
 
 add.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const data = Object.fromEntries(new FormData(add));
+  const form = new FormData(add);
+  const data = Object.fromEntries(form);
+  data.dates = form.getAll("date").filter(Boolean); // v0.21：追加のときは複数の日にち
   data.theme = data.theme.trim();
   data.capacity = Number(data.capacity);
   data.fee = Number(data.fee);
@@ -704,11 +726,13 @@ add.addEventListener("submit", async (event) => {
   data.theme_id = themeId;
   delete data.is_public;
   if (hasVisibility()) data.is_public = add.elements.is_public.checked;
-  // 編集中なら、その1件を書き換える（PATCH）。そうでなければ新しく足す（POST）
+  const dates = data.dates;
+  delete data.dates;
+  // 編集中なら、その1件を書き換える（PATCH）。そうでなければ、選んだ日にちの分だけ足す（POST）
   // 申込数（booked）は送らないので、編集しても申込数は変わらない
   const ok =
     editingId === null
-      ? await save("lessons", "POST", data)
+      ? await save("lessons", "POST", dates.map((date) => ({ ...data, date })))
       : await save(`lessons?id=eq.${editingId}`, "PATCH", data);
   if (ok) stopEdit();
   addSubmit.disabled = false;
@@ -752,6 +776,8 @@ function startEdit(lesson) {
   add.elements.description.value = lesson.description ?? "";
   add.elements.details.value = lesson.details ?? "";
   addTitle.textContent = `予定を編集（${lesson.date}）`;
+  document.getElementById("extra-dates").replaceChildren();
+  document.getElementById("add-date").hidden = true; // 編集は1日ずつ
   addSubmit.textContent = "更新する";
   openDialog(addDialog);
   add.elements.theme.focus();
@@ -761,6 +787,8 @@ function startEdit(lesson) {
 function stopEdit() {
   editingId = null;
   add.reset();
+  document.getElementById("extra-dates").replaceChildren();
+  document.getElementById("add-date").hidden = false;
   add.elements.capacity.min = 1;
   addTitle.textContent = "予定を追加";
   addSubmit.textContent = "追加する";
@@ -796,6 +824,40 @@ for (const dialog of [addDialog, personDialog]) {
 addDialog.addEventListener("close", () => {
   if (editingId !== null) stopEdit();
 });
+
+// v0.21：日にちの欄を増やす（追加のときだけ）
+document.getElementById("add-date").addEventListener("click", () => {
+  const row = document.createElement("p");
+  row.className = "extra-date";
+  const input = document.createElement("input");
+  input.type = "date";
+  input.name = "date";
+  input.required = true;
+  input.setAttribute("aria-label", "開催日（追加）");
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "×";
+  remove.setAttribute("aria-label", "この日にちを消す");
+  remove.addEventListener("click", () => row.remove());
+  row.append(input, remove);
+  document.getElementById("extra-dates").append(row);
+  input.focus();
+});
+
+// v0.21：テーマのページから、同じテーマの日程を足す（テーマ名・時間・定員・料金を引き継ぐ）
+function openAddForTheme(lesson) {
+  stopEdit();
+  add.elements.theme.value = lesson.theme;
+  add.elements.description.value = lesson.description ?? "";
+  add.elements.details.value = lesson.details ?? "";
+  add.elements.start.value = lesson.start.slice(0, 5);
+  add.elements.end.value = lesson.end.slice(0, 5);
+  add.elements.capacity.value = lesson.capacity;
+  add.elements.fee.value = lesson.fee;
+  addTitle.textContent = `「${lesson.theme}」に日程を追加`;
+  openDialog(addDialog);
+  add.elements.date.focus();
+}
 
 document.getElementById("add-open").addEventListener("click", () => {
   stopEdit();
@@ -870,6 +932,57 @@ function shrink(file) {
     image.src = URL.createObjectURL(file);
   });
 }
+
+// v0.21：選んだ写真を先に見せて、「追加する」を押したら登録する
+const photoDialog = document.getElementById("photo-dialog");
+let photoPicked = [];
+let photoDates = null;
+function previewPhotos(files, dates) {
+  photoDates = dates;
+  photoPicked = files.filter((file) => file.type.startsWith("image/"));
+  if (!photoPicked.length) return say("写真のファイルを選んでください");
+  drawPhotoPreview();
+  photoDialog.showModal();
+}
+function drawPhotoPreview() {
+  const box = document.getElementById("photo-preview");
+  box.querySelectorAll("img").forEach((image) => URL.revokeObjectURL(image.src));
+  box.replaceChildren(...photoPicked.map((file, index) => {
+    const item = document.createElement("div");
+    item.className = "thumb";
+    const image = document.createElement("img");
+    image.src = URL.createObjectURL(file);
+    image.alt = `${index + 1}枚目`;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "thumb-remove";
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", `${index + 1}枚目を外す`);
+    remove.addEventListener("click", () => {
+      photoPicked.splice(index, 1);
+      if (!photoPicked.length) return photoDialog.close();
+      drawPhotoPreview();
+    });
+    item.append(image, remove);
+    return item;
+  }));
+  document.getElementById("photo-title").textContent = `この写真を追加しますか？（${photoPicked.length}枚）`;
+  document.getElementById("photo-ok").textContent = `${photoPicked.length}枚を追加する`;
+}
+document.getElementById("photo-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const files = photoPicked;
+  photoPicked = [];
+  photoDialog.close();
+  uploadPhotos(files, photoDates);
+});
+document.getElementById("photo-cancel").addEventListener("click", () => photoDialog.close());
+photoDialog.addEventListener("click", (event) => {
+  if (event.target === photoDialog) photoDialog.close();
+});
+photoDialog.addEventListener("close", () => {
+  document.getElementById("photo-preview").querySelectorAll("img").forEach((image) => URL.revokeObjectURL(image.src));
+});
 
 // v0.19：選んだ写真を1枚ずつ縮めて置き場所に送り、テーマの写真として登録する
 async function uploadPhotos(files, dates) {
@@ -1280,6 +1393,7 @@ async function showTodo(coming) {
         button.type = "button";
         button.textContent = task.action.label;
         button.addEventListener("click", () => {
+          if (!confirm(`「${task.text}」を「${task.action.label}」にしますか？`)) return;
           button.disabled = true;
           task.action.run();
         });

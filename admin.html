@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.20">
+<link rel="stylesheet" href="style.css?v=0.21">
 </head>
 <body class="admin">
 <header class="app-header">
@@ -70,7 +70,11 @@
 <dialog id="add-dialog" aria-labelledby="add-title">
   <form id="add">
     <h2 id="add-title">予定を追加</h2>
-    <p><label>開催日<input name="date" type="date" required></label></p>
+    <div class="date-fields">
+      <p><label>開催日<input name="date" type="date" required></label></p>
+      <div id="extra-dates"></div>
+      <button id="add-date" type="button" class="add-date">＋ 日にちを増やす</button>
+    </div>
     <p><label>テーマ<input name="theme" required maxlength="60" list="theme-list" placeholder="例：台湾紅茶を愉しむお茶会"></label></p>
     <datalist id="theme-list"></datalist>
     <p id="desc-row"><label>説明（お客様のページに表示）<textarea name="description" rows="3" maxlength="300" placeholder="例：台湾で出会った、日月潭紅茶を中心にご紹介します。"></textarea></label></p>
@@ -109,6 +113,19 @@
   </form>
 </dialog>
 
+<!-- 写真の追加の確認（モーダル） -->
+<dialog id="photo-dialog" aria-labelledby="photo-title">
+  <form id="photo-form">
+    <h2 id="photo-title">この写真を追加しますか？</h2>
+    <div class="photo-preview" id="photo-preview"></div>
+    <p class="hint">外したい写真は「×」で外せます。追加した写真は、お客様のページにすぐ表示されます。</p>
+    <div class="dialog-actions">
+      <button id="photo-cancel" type="button">やめる</button>
+      <button id="photo-ok">追加する</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- お客様の情報の編集（モーダル） -->
 <dialog id="customer-dialog" aria-labelledby="customer-title">
   <form id="customer-form">
@@ -128,10 +145,10 @@
 <!-- 操作の結果を画面の下に数秒だけ出す場所 -->
 <p id="message" role="status"></p>
 
-<script src="carousel.js?v=0.20"></script>
-<script src="script.js?v=0.20"></script>
-<script src="requests.js?v=0.20"></script>
-<script src="customers.js?v=0.20"></script>
-<script src="pages.js?v=0.20"></script>
+<script src="carousel.js?v=0.21"></script>
+<script src="script.js?v=0.21"></script>
+<script src="requests.js?v=0.21"></script>
+<script src="customers.js?v=0.21"></script>
+<script src="pages.js?v=0.21"></script>
 </body>
 </html>
