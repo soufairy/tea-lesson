@@ -1,6 +1,6 @@
 // v0.19：写真を横に並べて、自動で切り替える部品（お客様向けと管理画面の両方で使う）
 // 指で横にめくることもできる。動きを減らす設定の方には、自動では動かさない
-function makeCarousel(urls, alt) {
+function makeCarousel(urls, alt, { auto = true } = {}) {
   const box = document.createElement("div");
   box.className = "photo carousel";
   const track = document.createElement("div");
@@ -45,7 +45,7 @@ function makeCarousel(urls, alt) {
   const still =
     document.documentElement.hasAttribute("data-reduce-motion") ||
     matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!still) {
+  if (auto && !still) {
     const timer = setInterval(() => {
       if (!box.isConnected) return clearInterval(timer); // 画面から消えたら止める
       if (Date.now() - touched < 8000 || box.closest("[hidden]")) return; // さわった直後と、隠れているときは動かさない

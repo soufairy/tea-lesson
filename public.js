@@ -107,12 +107,19 @@ function showArchive(done) {
   box.replaceChildren(...[...done].map(([theme, dates]) => {
     const item = el("li", "archive-item");
     const info = dates[0];
-    if (typeof info.photo === "string" && info.photo.startsWith("https://")) {
+    if (info.photos.length) {
+      // v0.21：写真を押すと、画面いっぱいに大きく見られる
+      const open = el("button", "archive-photo");
+      open.type = "button";
+      open.setAttribute("aria-label", `${theme}の写真を大きく見る（${info.photos.length}枚）`);
       const image = el("img");
-      image.src = info.photo;
+      image.src = info.photos[0];
       image.alt = "";
       image.loading = "lazy";
-      item.append(image);
+      open.append(image);
+      if (info.photos.length > 1) open.append(el("span", "photo-count", `${info.photos.length}枚`));
+      open.addEventListener("click", () => openLightbox(info.photos, theme));
+      item.append(open);
     }
     const text = el("div", "archive-text");
     text.append(el("small", "", [...dates].reverse().map((lesson) => monthLabel([lesson])).filter((v, i, a) => a.indexOf(v) === i).join("・")));
@@ -122,6 +129,19 @@ function showArchive(done) {
     return item;
   }));
 }
+
+// v0.21：写真を大きく見る画面
+const lightbox = document.getElementById("lightbox");
+function openLightbox(urls, caption) {
+  lightbox.querySelector(".lightbox-body").replaceChildren(makeCarousel(urls, caption, { auto: false }));
+  lightbox.querySelector(".lightbox-caption").textContent = caption;
+  lightbox.showModal();
+}
+lightbox.querySelector(".lightbox-close").addEventListener("click", () => lightbox.close());
+// 写真の外側（暗いところ）を押しても閉じる
+lightbox.addEventListener("click", (event) => {
+  if (event.target === lightbox || event.target.classList.contains("lightbox-body")) lightbox.close();
+});
 
 async function showLessons() {
   list.textContent = "読み込み中…";
