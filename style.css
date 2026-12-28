@@ -950,3 +950,4 @@ body.admin .theme-menu { margin-top: 16px; }
 .apply { padding: 0 20px; font-size: 1rem; letter-spacing: 0.06em; text-align: center; }
 .sales-months a::after { margin-left: 0; }
 .sales-months strong { margin-left: auto; }
+.tabs { margin: 0; } /* テーマ一覧（nav）の余白がタブに効かないように */
