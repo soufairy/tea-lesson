@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>参加希望（仮）</title>
+<link rel="stylesheet" href="style.css?v=0.11">
+</head>
+<body>
+<p class="demo">練習中のページです。本当のお名前は入れないでください。</p>
+<header class="top"><h1>参加希望</h1><p>送信した時点では予約は確定していません。LINEでのお返事をお待ちください。</p></header>
+<form id="request">
+  <p><label>日程<br><select id="lesson" required></select></label></p>
+  <p><label>お名前（LINEの表示名）<br><input id="name" required maxlength="40"></label></p>
+  <p><label>ひとこと（任意）<br><input id="note" maxlength="100"></label></p>
+  <p><small>お名前とひとことは、レッスンの受付と準備だけに使います。</small></p>
+  <button id="send">参加を希望する</button>
+</form>
+<p id="result" role="status"></p>
+<p><a href="./">日程のページへ</a></p>
+<script>
+const URL_BASE = "https://rvrlmehifqgyafqtsduq.supabase.co/rest/v1/";
+const KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
+const $ = (id) => document.getElementById(id);
+async function load() {
+  try {
+    const today = new Date().toLocaleDateString("sv-SE");
+    const res = await fetch(`${URL_BASE}lessons?select=*&date=gte.${today}&order=date`, { headers: { apikey: KEY } });
+    if (!res.ok) throw new Error(res.status);
+    const open = (await res.json()).filter((l) => l.booked < l.capacity);
+    $("lesson").replaceChildren(...open.map((l) => new Option(`${l.date}　${l.theme}　残席${l.capacity - l.booked}名`, l.id)));
+    $("send").disabled = !open.length;
+    if (!open.length) $("result").textContent = "受付中の日程はありません";
+  } catch (error) {
+    console.error(error);
+    $("result").textContent = "日程を読み込めませんでした";
+  }
+}
+$("request").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!$("name").value.trim()) return;
+  $("send").disabled = true;
+  try {
+    const res = await fetch(`${URL_BASE}reservations`, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ lesson_id: Number($("lesson").value), name: $("name").value.trim(), note: $("note").value.trim() }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    $("request").reset();
+    $("result").textContent = "参加希望を受け付けました。確定はLINEでお知らせします。";
+  } catch (error) {
+    console.error(error);
+    $("result").textContent = "送信できませんでした。満席になった可能性があります";
+  }
+  await load();
+});
+load();
+</script>
+</body>
+</html>
