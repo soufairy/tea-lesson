@@ -3,6 +3,7 @@
 横浜山手の紅茶教室「Mallow Garden（Tea & Flower Salon）」の、レッスン日程の案内と運営管理を行うWebアプリケーションです。
 
 **お客様向けのページ**：https://soufairy.github.io/tea-lesson/
+
 **管理画面**：https://soufairy.github.io/tea-lesson/admin.html
 
 ## 目的
