@@ -10,13 +10,14 @@ h1{font-size:1.4rem;border-bottom:3px double #9c4f37}
 ul{list-style:none;padding:0}
 li{padding:12px 0;border-bottom:1px solid #d9c8bb}
 strong{display:block;color:#9c4f37}
+li button{font:inherit;min-width:4rem;min-height:2.5rem}
 </style>
 </head>
 <body>
 <h1>紅茶レッスン日程</h1>
 <p>これは練習用の仮データです。実際の日程や料金ではありません。</p>
 <ul id="list"></ul>
-<details>
+<details id="admin">
   <summary>管理者ログイン</summary>
   <form id="login">
     <p><label>メール <input id="email" type="email" required autocomplete="username"></label></p>

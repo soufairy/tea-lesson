@@ -3,6 +3,7 @@ const SUPABASE_URL = "https://rvrlmehifqgyafqtsduq.supabase.co";
 const SUPABASE_KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
 
 const list = document.getElementById("list");
+let accessToken = null; // ログイン中の通行証
 
 // v0.3：データベースから日付順で受け取って表示する
 async function showLessons() {
@@ -35,6 +36,24 @@ async function showLessons() {
       }
 
       item.append(date, detail, seats);
+
+      // v0.5：ログイン中だけ、増減ボタンを出す
+      if (accessToken) {
+        const count = document.createElement("span");
+        count.textContent = `申込${lesson.booked}名 `;
+        item.append(count);
+        for (const step of [1, -1]) {
+          const button = document.createElement("button");
+          const next = lesson.booked + step;
+          button.textContent = step > 0 ? "＋1" : "−1";
+          button.disabled = next < 0 || next > lesson.capacity;
+          button.addEventListener("click", () => {
+            list.querySelectorAll("button").forEach((b) => (b.disabled = true)); // 連打防止
+            changeBooked(lesson, next);
+          });
+          item.append(button, " ");
+        }
+      }
       list.append(item);
     }
   } catch (error) {
@@ -46,7 +65,6 @@ async function showLessons() {
 showLessons();
 
 // v0.4：ログイン。受け取った通行証はメモリにだけ持つ（再読み込みでログアウト）
-let accessToken = null;
 const form = document.getElementById("login");
 const logout = document.getElementById("logout");
 const message = document.getElementById("message");
@@ -72,6 +90,7 @@ form.addEventListener("submit", async (event) => {
     form.hidden = true;
     logout.hidden = false;
     message.textContent = "ログイン中です";
+    await showLessons();
   } catch (error) {
     console.error(error);
     message.textContent = "通信に失敗しました";
@@ -83,4 +102,40 @@ logout.addEventListener("click", () => {
   form.hidden = false;
   logout.hidden = true;
   message.textContent = "ログアウトしました";
+  showLessons();
 });
+
+// v0.5：申込数を書き換える
+async function changeBooked(lesson, next) {
+  message.textContent = "保存中…";
+  try {
+    // booked が画面で見た値のままのときだけ更新する（2人の同時操作への備え）
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/lessons?id=eq.${lesson.id}&booked=eq.${lesson.booked}`,
+      {
+        method: "PATCH",
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+          Prefer: "return=representation",
+        },
+        body: JSON.stringify({ booked: next }),
+      }
+    );
+    if (res.status === 401) {
+      logout.click();
+      message.textContent = "時間が経ったので、もう一度ログインしてください";
+      return;
+    }
+    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+    const rows = await res.json();
+    message.textContent = rows.length
+      ? "保存しました"
+      : "保存できませんでした。最新の表示を確認するか、権限を確認してください";
+  } catch (error) {
+    console.error(error);
+    message.textContent = "保存に失敗しました";
+  }
+  await showLessons();
+}
