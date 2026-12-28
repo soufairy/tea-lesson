@@ -483,3 +483,122 @@ nav img { outline: 1px solid rgba(194, 163, 107, 0.45); outline-offset: 3px; }
   font-size: 1.125rem;
   font-style: italic;
 }
+
+/* ---- v0.16 ---- */
+.desc { margin: 2px 4px 12px; font-size: 0.9375rem; line-height: 1.85; }
+nav .card-text { display: grid; gap: 2px; min-width: 0; }
+nav .mini { color: var(--stone); font-family: var(--gothic); font-size: 0.8125rem; font-weight: 400; letter-spacing: 0.02em; }
+
+/* 申込ページ：日にちの選択と確認画面 */
+.choices { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.choices legend { margin-bottom: 8px; padding: 0; color: var(--stone); font-size: 0.875rem; }
+.date-choice {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.date-choice:has(input:checked) { border-color: var(--cobalt); background: var(--sky); }
+.date-choice small { margin-left: auto; color: var(--cobalt); }
+.date-choice.full { opacity: 0.5; cursor: default; }
+.date-choice.full small { color: var(--stone); }
+.field-error:empty { display: none; }
+.field-error { margin: -8px 0 0; color: var(--amber); font-size: 0.875rem; }
+.sheet-title { margin: 0; color: var(--cobalt); font-family: var(--mincho); font-size: 1.25rem; }
+.summary { display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; margin: 0; }
+.summary dt { color: var(--stone); font-size: 0.875rem; }
+.summary dd { margin: 0; }
+
+/* 管理画面：参加希望のカード */
+.request { margin-top: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.request-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.request-head small, .request-note { color: var(--stone); font-size: 0.8125rem; }
+.mode { display: inline-block; margin: 6px 0 0; padding: 1px 10px; border-radius: 999px; background: var(--sky); color: var(--cobalt); font-size: 0.8125rem; }
+.mode.all { background: var(--amber-soft); color: var(--amber); }
+.request-dates { list-style: none; margin: 8px 0; padding: 0; }
+.request-dates li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
+.request-dates li > span { flex: 1 1 60%; }
+.request-dates small { color: var(--stone); font-size: 0.8125rem; }
+.request-dates small.warn { color: var(--amber); font-weight: 700; }
+.request-dates button:not(:disabled) { border-color: var(--cobalt); background: var(--cobalt); color: #fff; }
+.request .skip { width: 100%; color: var(--stone); }
+
+/* ---- やること：管理画面ではボタン、#todo では専用の画面（v0.16） ---- */
+.todo { padding: 0; background: transparent; box-shadow: none; }
+.todo-open {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--cobalt);
+  font-family: var(--mincho);
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.todo-open::after { content: "›"; font-size: 1.5rem; line-height: 1; }
+.todo-open.urgent { border-left: 5px solid var(--amber); }
+.task-list { display: none; }
+body.view-todo .todo-open { display: none; }
+body.view-todo .task-list { display: grid; gap: 10px; }
+.todo-title { margin: 8px 0 6px; }
+/* やることの画面では、ほかの管理の欄を隠す */
+body.view-todo #sales, body.view-todo #notice, body.view-todo .requests,
+body.view-todo #admin-bar, body.view-todo #past, body.view-todo nav { display: none !important; }
+#send { border-color: var(--cobalt); background: var(--cobalt); color: #fff; font-weight: 700; }
+#send:hover:not(:disabled) { background: var(--cobalt-deep); }
+
+/* ---- v0.17：お客様（顧客マスタ） ---- */
+.admin-bar .bar-link {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 50px;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--cobalt);
+  font-weight: 700;
+  text-decoration: none;
+}
+body.view-customers #sales, body.view-customers #notice, body.view-customers .requests,
+body.view-customers #admin-bar, body.view-customers #past, body.view-customers nav,
+body.view-customers #todo { display: none !important; }
+.customers { display: grid; gap: 14px; }
+.customers h2 { margin: 0; }
+.customers h3 { margin: 8px 0 0; color: var(--stone); font-size: 0.9375rem; }
+.customer-list, .customer-history { list-style: none; margin: 0; padding: 0; }
+.customer-row {
+  display: grid;
+  gap: 2px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.customer-row strong { color: var(--cobalt); font-family: var(--mincho); font-size: 1.0625rem; }
+.customer-row small, .customer-summary { color: var(--stone); font-size: 0.8125rem; }
+.customer-memo { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--sky); white-space: pre-wrap; }
+.customer-memo.empty { color: var(--stone); }
+.customer-history li { display: grid; grid-template-columns: 7.5em 1fr auto; gap: 8px; align-items: baseline; padding: 10px 0; border-top: 1px dashed var(--line); }
+.customer-history li.cancelled { color: var(--stone); text-decoration: line-through; }
+.customer-history small { color: var(--stone); }
+.back-list { color: var(--cobalt); font-size: 0.9375rem; text-decoration: none; }
+button.danger { color: var(--amber); }
+.people a { color: var(--cobalt); text-decoration: none; }
+.people .wait { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); font-size: 0.75rem; }
+.cancelled { margin: 0 0 10px; color: var(--stone); font-size: 0.8125rem; }
+
+/* やることの各行に「連絡した」などのボタン */
+.task { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.task > a, .task > span { flex: 1 1 60%; color: inherit; text-decoration: none; }
+.task > a::after { content: " ›"; color: var(--stone); }
+a.task::after { content: none; }
+.task button { min-height: 40px; padding: 0 14px; border-color: var(--cobalt); background: var(--paper); font-size: 0.875rem; }
+
+body.view-theme #sales, body.view-theme #notice, body.view-theme .requests, body.view-theme #admin-bar,
+body.view-theme #past, body.view-theme #todo, body.view-theme #customers { display: none !important; }

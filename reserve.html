@@ -7,18 +7,40 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.15">
+<link rel="stylesheet" href="style.css?v=0.17">
 </head>
 <body>
 <p class="demo">練習中のページです。本当のお名前は入れないでください。</p>
 <header class="top"><h1>参加希望</h1><p id="theme-name" class="theme-name" hidden></p><p>送信した時点では、まだ予約は確定していません。<br>LINEでのお返事をお待ちください。</p></header>
-<form id="request" class="sheet">
-  <p><label>ご希望の日程<select id="lesson" required></select></label></p>
-  <p><label>お名前（LINEの表示名）<input id="name" required maxlength="40" autocomplete="nickname"></label></p>
+<form id="request" class="sheet" novalidate>
+  <fieldset class="choices">
+    <legend>参加できる日（複数選べます）</legend>
+    <div id="dates"><p class="hint">読み込み中…</p></div>
+    <p class="field-error" id="dates-error" aria-live="polite"></p>
+  </fieldset>
+  <fieldset class="choices" id="mode-box" hidden>
+    <legend>複数の日を選んだ場合</legend>
+    <label class="check"><input type="radio" name="mode" value="any" checked> どれか1日に参加できればよい</label>
+    <label class="check"><input type="radio" name="mode" value="all"> 選んだ日すべてに参加したい</label>
+  </fieldset>
+  <p><label>お名前（LINEの表示名）<input id="name" maxlength="40" autocomplete="nickname" aria-describedby="name-error"></label></p>
+  <p class="field-error" id="name-error" aria-live="polite"></p>
   <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="アレルギーなど、事前に伝えたいこと"></label></p>
   <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>お名前とひとことは、レッスンの受付と準備だけに使います。</p>
-  <button id="send">参加を希望する</button>
+  <button id="next">入力内容を確認する</button>
 </form>
+
+<!-- 送信前の確認 -->
+<section id="confirm" class="sheet" hidden>
+  <h2 class="sheet-title">この内容で送りますか？</h2>
+  <dl class="summary" id="summary"></dl>
+  <p class="hint">送信した時点では、まだ予約は確定していません。LINEでのお返事をお待ちください。</p>
+  <div class="dialog-actions">
+    <button id="back" type="button">戻って直す</button>
+    <button id="send" type="button">送信する</button>
+  </div>
+</section>
+
 <p id="result" role="status"></p>
 <p class="links"><a href="./">← 日程のページへ</a></p>
 <script>
@@ -29,43 +51,113 @@ const theme = new URLSearchParams(location.search).get("theme");
 if (theme) {
   $("theme-name").textContent = theme;
   $("theme-name").hidden = false;
-  document.title = `${theme}｜参加希望`;
+  document.title = `${theme}｜参加希望｜Mallow Garden`;
 }
 const dayLabel = (text) => {
   const [y, m, d] = text.split("-").map(Number);
   return `${m}月${d}日（${"日月火水木金土"[new Date(y, m - 1, d).getDay()]}）`;
 };
+let lessons = [];
+const picked = () => [...document.querySelectorAll('#dates input:checked')].map((box) => lessons.find((l) => l.id === Number(box.value)));
+
 async function load() {
   try {
     const today = new Date().toLocaleDateString("sv-SE");
-    const res = await fetch(`${URL_BASE}lessons?select=*&date=gte.${today}&order=date`, { headers: { apikey: KEY } });
+    const res = await fetch(`${URL_BASE}lessons?select=*,themes(name)&date=gte.${today}&order=date`, { headers: { apikey: KEY } });
     if (!res.ok) throw new Error(res.status);
-    const open = (await res.json()).filter((l) => l.booked < l.capacity && (!theme || l.theme === theme));
-    $("lesson").replaceChildren(...open.map((l) => new Option(`${dayLabel(l.date)}${theme ? "" : "　" + l.theme}　残席${l.capacity - l.booked}名`, l.id)));
-    $("send").disabled = !open.length;
-    if (!open.length) $("result").textContent = "受付中の日程はありません";
+    // v0.17：テーマ名は themes の表から受け取る
+    lessons = (await res.json()).map((l) => ({ ...l, theme: l.themes?.name ?? l.theme })).filter((l) => !theme || l.theme === theme);
+    const boxes = lessons.map((l) => {
+      const left = l.capacity - l.booked;
+      const label = document.createElement("label");
+      label.className = "check date-choice" + (left <= 0 ? " full" : "");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = l.id;
+      box.disabled = left <= 0;
+      box.addEventListener("change", update);
+      const text = document.createElement("span");
+      text.textContent = `${dayLabel(l.date)}${theme ? "" : "　" + l.theme}`;
+      const seats = document.createElement("small");
+      seats.textContent = left <= 0 ? "満席" : `残席${left}名`;
+      label.append(box, text, seats);
+      return label;
+    });
+    $("dates").replaceChildren(...boxes);
+    const open = lessons.some((l) => l.booked < l.capacity);
+    if (!open) {
+      const none = document.createElement("p");
+      none.className = "hint";
+      none.textContent = lessons.length ? "すべての日程が満席です。キャンセル待ちはLINEでご相談ください。" : "受付中の日程はありません";
+      $("dates").append(none);
+    }
+    $("next").disabled = !open;
   } catch (error) {
     console.error(error);
-    $("result").textContent = "日程を読み込めませんでした";
+    $("dates").textContent = "日程を読み込めませんでした。時間をおいて開き直してください";
   }
 }
-$("request").addEventListener("submit", async (event) => {
+
+function update() {
+  $("mode-box").hidden = picked().length < 2;
+  $("dates-error").textContent = "";
+}
+$("name").addEventListener("input", () => ($("name-error").textContent = ""));
+
+// 入力のチェック → 確認画面へ
+$("request").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!$("name").value.trim()) return;
+  let ok = true;
+  if (!picked().length) { $("dates-error").textContent = "参加できる日を1つ以上選んでください"; ok = false; }
+  const name = $("name").value.trim();
+  if (!name) { $("name-error").textContent = "お名前を入力してください"; ok = false; }
+  else if (name.length < 2) { $("name-error").textContent = "お名前が短すぎるようです。LINEの表示名で入力してください"; ok = false; }
+  if (!ok) return;
+  const rows = [
+    ["参加できる日", picked().map((l) => dayLabel(l.date)).join("、")],
+    ...(picked().length > 1 ? [["希望", document.querySelector('[name="mode"]:checked').value === "all" ? "選んだ日すべてに参加したい" : "どれか1日に参加できればよい"]] : []),
+    ["お名前", name],
+    ["ひとこと", $("note").value.trim() || "なし"],
+  ];
+  $("summary").replaceChildren(...rows.flatMap(([k, v]) => {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    return [dt, dd];
+  }));
+  $("request").hidden = true;
+  $("confirm").hidden = false;
+  $("result").textContent = "";
+  scrollTo(0, 0);
+});
+$("back").addEventListener("click", () => { $("confirm").hidden = true; $("request").hidden = false; });
+
+$("send").addEventListener("click", async () => {
   $("send").disabled = true;
+  const requestId = crypto.randomUUID ? crypto.randomUUID() : null;
+  const wantAll = document.querySelector('[name="mode"]:checked').value === "all" && picked().length > 1;
+  const body = picked().map((l) => ({
+    lesson_id: l.id, name: $("name").value.trim(), note: $("note").value.trim(),
+    ...(requestId ? { request_id: requestId } : {}), want_all: wantAll,
+  }));
   try {
     const res = await fetch(`${URL_BASE}reservations`, {
       method: "POST",
       headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ lesson_id: Number($("lesson").value), name: $("name").value.trim(), note: $("note").value.trim() }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(await res.text());
     $("request").reset();
+    $("confirm").hidden = true;
+    $("request").hidden = false;
     $("result").textContent = "参加希望を受け付けました。確定はLINEでお知らせします。";
+    update();
   } catch (error) {
     console.error(error);
-    $("result").textContent = "送信できませんでした。満席になった可能性があります";
+    $("confirm").hidden = true;
+    $("request").hidden = false;
+    $("result").textContent = "送信できませんでした。満席になった日が含まれている可能性があります。選び直すか、LINEでご連絡ください";
   }
+  $("send").disabled = false;
   await load();
 });
 load();

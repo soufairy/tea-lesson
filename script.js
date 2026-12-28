@@ -34,6 +34,9 @@ let accessToken = null; // ログイン中の通行証（約1時間で切れる�
 let refreshToken = null; // 通行証を作り直すための引換券
 let editingId = null; // 編集中の予定のid。null のときは「追加」
 let lessonsNow = []; // 最後に読み込んだ予定（案内文とCSVで使う）
+let peopleNow = null; // 最後に読み込んだ参加者（重複の確認で使う）
+let customersNow = []; // お客様（顧客マスタ）。v0.17
+let fillingId = null; // 「名前を入れる」で書き換える参加者のid
 let loaded = false; // 一度でも一覧を表示できたか
 const openIds = new Set(); // 参加者の欄を開いている予定のid
 
@@ -156,18 +159,20 @@ async function showLessons() {
   if (!loaded) list.textContent = "読み込み中…";
   try {
     // お客様は通行証なし（表示中の予定だけ届く）。管理者は通行証付き（非表示の予定も届く）
+    // v0.17：テーマの名前・説明・写真は themes の表から一緒に受け取る
+    const query = "/rest/v1/lessons?select=*,themes(id,name,description,photo)&order=date";
     const res = accessToken
-      ? await api("/rest/v1/lessons?select=*&order=date")
-      : await fetch(`${SUPABASE_URL}/rest/v1/lessons?select=*&order=date`, {
-          headers: { apikey: SUPABASE_KEY },
-        });
+      ? await api(query)
+      : await fetch(`${SUPABASE_URL}${query}`, { headers: { apikey: SUPABASE_KEY } });
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-    const lessons = await res.json();
+    const lessons = (await res.json()).map(flattenLesson);
 
     // v0.11：参加者はログイン中だけ取りに行く。表がまだ無いときは null（＋1/−1 の表示に戻る）
     const people = accessToken ? await loadParticipants() : null;
+    if (accessToken) customersNow = await loadCustomers();
     const isAdmin = !!accessToken;
     lessonsNow = lessons;
+    peopleNow = people;
 
     adminBar.hidden = !isAdmin;
     notice.hidden = !isAdmin;
@@ -219,10 +224,46 @@ function byTheme(lessons) {
   return groups;
 }
 
+// v0.17：予定にテーマの情報を重ねて、これまでと同じ形（lesson.theme など）で使えるようにする
+function flattenLesson(lesson) {
+  const theme = lesson.themes;
+  if (!theme) return lesson;
+  const { themes, ...rest } = lesson;
+  return { ...rest, theme: theme.name, description: theme.description, photo: theme.photo ?? null };
+}
+
+async function loadCustomers() {
+  try {
+    const res = await api("/rest/v1/customers?select=id,name,memo&order=name");
+    return res.ok ? await res.json() : [];
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
+}
+
+// 名前からお客様を探し、いなければ新しく登録してidを返す（「（名前未登録）」は null）
+async function customerIdFor(name) {
+  if (name === "（名前未登録）") return null;
+  const same = customersNow.filter((customer) => customer.name === name);
+  if (same.length) return same[0].id;
+  const res = await api("/rest/v1/customers", { method: "POST", body: JSON.stringify({ name }) });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  const created = (await res.json())[0];
+  customersNow.push(created);
+  return created.id;
+}
+
 async function loadParticipants() {
   try {
-    const res = await api("/rest/v1/participants?select=*&order=created_at");
-    return res.ok ? await res.json() : null;
+    // v0.17：お客様の名前を一緒に受け取る。表示はお客様の名前を優先する
+    const res = await api("/rest/v1/participants?select=*,customers(id,name)&order=created_at");
+    if (!res.ok) return null;
+    return (await res.json()).map(({ customers, ...person }) => ({
+      ...person,
+      name: customers?.name ?? person.name,
+      status: person.status ?? "confirmed",
+    }));
   } catch (error) {
     console.error(error);
     return null;
@@ -300,7 +341,14 @@ function themeCard(theme, dates, people, isAdmin) {
     if (isAdmin) row.append(dateTools(lesson, people));
     days.append(row);
   }
-  item.append(stage, meta, days);
+  // v0.16：説明文（テーマの中で最初に見つかったもの）
+  const text = dates.map((lesson) => lesson.description).find((value) => value);
+  const desc = document.createElement("p");
+  desc.className = "desc";
+  desc.textContent = text ?? "";
+  item.append(stage, meta);
+  if (text) item.append(desc);
+  item.append(days);
 
   // v0.14：テーマごとの「参加を希望する」。押すと、そのテーマの申込画面に移る
   if (!isAdmin) {
@@ -345,7 +393,9 @@ function dateTools(lesson, people) {
 
   if (people) {
     // v0.11：参加者の名前で管理する。申込数はデータベースが自動で数える
-    const mine = people.filter((person) => person.lesson_id === lesson.id);
+    const all = people.filter((person) => person.lesson_id === lesson.id);
+    const mine = all.filter((person) => person.status === "confirmed");
+    const cancelled = all.filter((person) => person.status === "cancelled");
     const box = document.createElement("details");
     box.open = openIds.has(lesson.id);
     box.addEventListener("toggle", () => {
@@ -360,25 +410,45 @@ function dateTools(lesson, people) {
     names.className = "people";
     for (const person of mine) {
       const line = document.createElement("li");
-      const label = document.createElement("span");
+      const label = document.createElement(person.customer_id ? "a" : "span");
       label.textContent = person.name;
+      if (person.customer_id) label.href = `#customer-${person.customer_id}`; // お客様の画面へ
       if (person.note) {
         const note = document.createElement("small");
         note.textContent = `　${person.note}`;
         label.append(note);
       }
+      if (person.customer_id && person.notified === false && lesson.date >= today()) {
+        const wait = document.createElement("small");
+        wait.className = "wait";
+        wait.textContent = "連絡待ち";
+        label.append(wait);
+      }
       const out = document.createElement("button");
       out.type = "button";
-      out.textContent = "外す";
-      out.addEventListener("click", () => {
-        if (confirm(`${person.name} さんを ${lesson.date} の参加者から外しますか？`)) {
-          save(`participants?id=eq.${person.id}`, "DELETE");
-        }
-      });
+      if (!person.customer_id && person.name === "（名前未登録）") {
+        // v0.17：仮の参加者に、本当のお名前を入れる
+        out.textContent = "名前を入れる";
+        out.addEventListener("click", () => openPerson(lesson, person));
+      } else {
+        // v0.17：消さずに「キャンセル」として記録を残す
+        out.textContent = "キャンセル";
+        out.addEventListener("click", () => {
+          if (confirm(`${person.name} さんを ${dayLabel(lesson.date)} のキャンセルにしますか？\n（記録は残り、席が1つ空きます）`)) {
+            save(`participants?id=eq.${person.id}`, "PATCH", { status: "cancelled", cancelled_at: new Date().toISOString() });
+          }
+        });
+      }
       line.append(label, out);
       names.append(line);
     }
     box.append(names);
+    if (cancelled.length) {
+      const gone = document.createElement("p");
+      gone.className = "cancelled";
+      gone.textContent = `キャンセル：${cancelled.map((person) => person.name).join("、")}`;
+      box.append(gone);
+    }
 
     // v0.14：参加者の追加は、ボタンを押してモーダルで入力する
     const full = mine.length >= lesson.capacity;
@@ -526,12 +596,48 @@ async function save(path, method, body) {
 }
 
 // ===== 予定の追加と編集（v0.6、v0.8） =====
+// v0.16：保存の前のチェック。止めるもの（エラー）と、確かめるもの（注意）に分ける
+function checkLesson(data) {
+  const errors = [];
+  const warns = [];
+  if (!data.theme.trim()) errors.push("テーマを入力してください");
+  if (data.end <= data.start) errors.push("終了の時刻は、開始より後にしてください");
+  if (!(data.capacity >= 1)) errors.push("定員は1名以上にしてください");
+  if (!(data.fee >= 0)) errors.push("料金を入力してください");
+  const others = lessonsNow.filter((lesson) => lesson.id !== editingId);
+  if (data.date < today()) warns.push("開催日が今日より前です");
+  if (others.some((lesson) => lesson.date === data.date)) warns.push("同じ日にほかの予定があります");
+  if (data.theme && !others.some((lesson) => lesson.theme === data.theme.trim())) {
+    const near = others.find((lesson) => lesson.theme.replace(/\s/g, "") === data.theme.replace(/\s/g, ""));
+    warns.push(near ? `「${near.theme}」と似たテーマ名です。表記をそろえると一覧でまとまります` : "新しいテーマとして登録されます");
+  }
+  if (data.capacity > 12) warns.push(`定員が${data.capacity}名です。数字を確かめてください`);
+  if (data.fee === 0) warns.push("料金が0円です");
+  if (data.fee > 30000) warns.push(`料金が${data.fee.toLocaleString()}円です。数字を確かめてください`);
+  return { errors, warns };
+}
+
 add.addEventListener("submit", async (event) => {
   event.preventDefault();
-  addSubmit.disabled = true;
   const data = Object.fromEntries(new FormData(add));
+  data.theme = data.theme.trim();
   data.capacity = Number(data.capacity);
   data.fee = Number(data.fee);
+  const { errors, warns } = checkLesson(data);
+  if (errors.length) return say(errors.join("／"));
+  if (warns.length && !confirm(`次の点を確かめてください。\n\n・${warns.join("\n・")}\n\nこのまま保存しますか？`)) return;
+  addSubmit.disabled = true;
+  let themeId;
+  try {
+    themeId = await themeIdFor(data.theme, data.description.trim());
+  } catch (error) {
+    console.error(error);
+    addSubmit.disabled = false;
+    return say("テーマを保存できませんでした");
+  }
+  delete data.theme;
+  delete data.description;
+  data.theme_id = themeId;
   delete data.is_public;
   if (hasVisibility()) data.is_public = add.elements.is_public.checked;
   // 編集中なら、その1件を書き換える（PATCH）。そうでなければ新しく足す（POST）
@@ -544,6 +650,26 @@ add.addEventListener("submit", async (event) => {
   addSubmit.disabled = false;
 });
 
+// v0.17：テーマ名からテーマを探し、なければ作る。説明が変わっていれば書き換える
+async function themeIdFor(name, description) {
+  const res = await api(`/rest/v1/themes?select=id,description&name=eq.${encodeURIComponent(name)}`);
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  const found = (await res.json())[0];
+  if (found) {
+    if (description && description !== found.description) {
+      const patch = await api(`/rest/v1/themes?id=eq.${found.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ description }),
+      });
+      if (!patch.ok) throw new Error(`${patch.status} ${await patch.text()}`);
+    }
+    return found.id;
+  }
+  const created = await api("/rest/v1/themes", { method: "POST", body: JSON.stringify({ name, description }) });
+  if (!created.ok) throw new Error(`${created.status} ${await created.text()}`);
+  return (await created.json())[0].id;
+}
+
 // 追加フォームを「編集」用に切り替えて使い回す
 function startEdit(lesson) {
   editingId = lesson.id;
@@ -555,6 +681,7 @@ function startEdit(lesson) {
   add.elements.end.value = lesson.end.slice(0, 5);
   add.elements.fee.value = lesson.fee;
   add.elements.is_public.checked = lesson.is_public !== false;
+  add.elements.description.value = lesson.description ?? "";
   addTitle.textContent = `予定を編集（${lesson.date}）`;
   addSubmit.textContent = "更新する";
   openDialog(addDialog);
@@ -576,10 +703,17 @@ addCancel.addEventListener("click", stopEdit);
 // ===== モーダル（v0.14） =====
 // 表示・非表示の項目がDBにあるか（visibility.sql の実行前は false）
 function hasVisibility() {
-  return lessonsNow.length > 0 && "is_public" in lessonsNow[0];
+  return hasColumn("is_public");
+}
+function hasColumn(name) {
+  return lessonsNow.length > 0 && name in lessonsNow[0];
 }
 function openDialog(dialog) {
   document.getElementById("public-row").hidden = !hasVisibility();
+  document.getElementById("desc-row").hidden = !hasColumn("description");
+  // 入力候補に、今あるテーマ名を出す（表記ゆれを防ぐ）
+  const names = [...new Set(lessonsNow.map((lesson) => lesson.theme))];
+  document.getElementById("theme-list").replaceChildren(...names.map((name) => new Option(name)));
   dialog.querySelector(".dialog-note").textContent = "";
   dialog.showModal();
 }
@@ -600,10 +734,16 @@ document.getElementById("add-open").addEventListener("click", () => {
   add.elements.date.focus();
 });
 
-function openPerson(lesson) {
+function openPerson(lesson, placeholder = null) {
   personLessonId = lesson.id;
+  fillingId = placeholder ? placeholder.id : null;
   personForm.reset();
-  document.getElementById("person-title").textContent = `${dayLabel(lesson.date)} の参加者を追加`;
+  if (placeholder?.note) personForm.elements.note.value = placeholder.note;
+  document.getElementById("person-title").textContent = placeholder
+    ? `${dayLabel(lesson.date)} の参加者のお名前`
+    : `${dayLabel(lesson.date)} の参加者を追加`;
+  // 入力候補に、登録済みのお客様の名前を出す
+  document.getElementById("customer-list").replaceChildren(...customersNow.map((customer) => new Option(customer.name)));
   openDialog(personDialog);
   personForm.elements.name.focus();
 }
@@ -611,14 +751,29 @@ document.getElementById("person-cancel").addEventListener("click", () => personD
 personForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = personForm.elements.name.value.trim();
-  if (!name) return;
+  if (!name) return say("お名前を入力してください");
+  const same = (peopleNow ?? []).some(
+    (person) => person.lesson_id === personLessonId && person.name === name && name !== "（名前未登録）"
+  );
+  if (same && !confirm(`${name} さんは、この日の参加者にすでにいます。もう1人追加しますか？`)) return;
+  if (customersNow.filter((customer) => customer.name === name).length > 1) {
+    say(`「${name}」さんが顧客一覧に複数います。いちばん上の方と結びつけます`);
+  }
   const button = personForm.querySelector("button:not([type])");
   button.disabled = true;
-  const ok = await save("participants", "POST", {
-    lesson_id: personLessonId,
-    name,
-    note: personForm.elements.note.value.trim(),
-  });
+  let customerId = null;
+  try {
+    customerId = await customerIdFor(name);
+  } catch (error) {
+    console.error(error);
+    button.disabled = false;
+    return say("お客様を登録できませんでした");
+  }
+  const note = personForm.elements.note.value.trim();
+  // 管理者が自分で入れる参加者は、連絡が済んでいるものとして登録する
+  const ok = fillingId
+    ? await save(`participants?id=eq.${fillingId}`, "PATCH", { name, note, customer_id: customerId })
+    : await save("participants", "POST", { lesson_id: personLessonId, name, note, customer_id: customerId, notified: true });
   button.disabled = false;
   if (ok) personDialog.close();
 });
@@ -662,8 +817,7 @@ async function uploadPhoto(file, dates) {
     if (res.status === 401) return signOut("時間が経ったので、もう一度ログインしてください");
     if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
     const url = `${SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${name}`;
-    const ids = dates.map((lesson) => lesson.id).join(",");
-    await save(`lessons?id=in.(${ids})`, "PATCH", { photo: url });
+    await save(`themes?id=eq.${dates[0].theme_id}`, "PATCH", { photo: url }); // v0.17：写真はテーマに1つ
   } catch (error) {
     console.error(error);
     say("写真を送れませんでした");
@@ -697,7 +851,7 @@ function showSales(lessons) {
 }
 
 // 売上見込みをCSV（Excelで開ける表）にして、ファイルとして渡す
-function downloadCsv(lessons) {
+function downloadCsv(lessons, label = today()) {
   const rows = [["開催月", "開催日", "テーマ", "定員", "申込数", "料金", "売上見込み"]];
   let people = 0;
   let yen = 0;
@@ -728,7 +882,7 @@ function downloadCsv(lessons) {
   const blob = new Blob(["\uFEFF" + text], { type: "text/csv" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = `tea-lesson-sales-${today()}.csv`;
+  link.download = `tea-lesson-sales-${label}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -796,57 +950,126 @@ async function start() {
 
 start();
 
-// ===== やること（v0.14）：データから自動で作る =====
+// ===== やること（v0.14、v0.17で作り直し）：データから自動で作る =====
 function daysUntil(text) {
   const [y, m, d] = text.split("-").map(Number);
   const now = new Date();
   return Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
 }
 
+// 先月の "2026-11" と "11月"
+function lastMonth() {
+  const now = new Date();
+  const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: `${d.getMonth() + 1}月` };
+}
+
 let todoRound = 0;
 async function showTodo(coming) {
   const round = ++todoRound;
-  const tasks = []; // [急ぎ度, 文, 開くテーマ]
+  const tasks = []; // { level: 急ぎ度, text, href, action: { label, run } }
 
-  // 参加希望（reserve.sql の実行前は数えない）
+  // 1. 参加希望（人の数で数える）
   try {
-    const res = await api("/rest/v1/reservations?select=lesson_id");
+    const res = await api("/rest/v1/reservations?select=*");
     if (res.ok) {
-      const count = (await res.json()).length;
-      if (count) tasks.push([0, `参加希望が${count}件届いています。確定か見送りを選んで、LINEで返事をしましょう`, null]);
+      const count = new Set((await res.json()).map((row) => row.request_id ?? row.id)).size;
+      if (count) tasks.push({ level: 0, text: `参加希望が${count}件届いています。確定か見送りを選んで、LINEで返事をしましょう`, href: "#" });
     }
   } catch (error) {
     console.error(error);
   }
 
+  // 2. 確定の連絡がまだのお客様
+  for (const person of peopleNow ?? []) {
+    const lesson = coming.find((item) => item.id === person.lesson_id);
+    if (!lesson || person.status !== "confirmed" || person.notified !== false || !person.customer_id) continue;
+    tasks.push({
+      level: 0,
+      text: `${person.name} さんに、${dayLabel(lesson.date)}「${lesson.theme}」の確定の連絡`,
+      href: `#customer-${person.customer_id}`,
+      action: { label: "連絡した", run: () => save(`participants?id=eq.${person.id}`, "PATCH", { notified: true }) },
+    });
+  }
+
+  // 3. 近いレッスン、非表示のまま、残席の案内
   for (const lesson of coming) {
     const days = daysUntil(lesson.date);
     const left = lesson.capacity - lesson.booked;
     const when = dayLabel(lesson.date);
+    const href = "#" + encodeURIComponent(lesson.theme);
     if (lesson.is_public === false) {
-      tasks.push([1, `${when}「${lesson.theme}」は非表示のままです。公開する準備はできていますか`, lesson.theme]);
+      tasks.push({ level: 1, text: `${when}「${lesson.theme}」は非表示のままです。公開する準備はできていますか`, href });
     } else if (days <= 7) {
-      tasks.push([1, `あと${days}日：${when}「${lesson.theme}」（参加${lesson.booked}名）の準備と、参加者へのリマインド`, lesson.theme]);
+      tasks.push({ level: 1, text: `あと${days}日：${when}「${lesson.theme}」（参加${lesson.booked}名）の準備と、参加者へのリマインド`, href });
     } else if (days <= 21 && left > 0) {
-      tasks.push([2, `${when}「${lesson.theme}」に残席${left}名。LINEで案内を送りましょう`, lesson.theme]);
+      tasks.push({ level: 2, text: `${when}「${lesson.theme}」に残席${left}名。LINEで案内を送りましょう`, href });
     }
   }
+
+  // 4. 月はじめ（1〜10日）：先月の売上の確認とCSVの保存（済んだかはこの端末に覚える）
+  const month = lastMonth();
+  let reported = false;
+  try {
+    reported = localStorage.getItem(`tea-lesson-report-${month.key}`) === "done";
+  } catch (error) {
+    console.error(error);
+  }
+  const lastMonthLessons = lessonsNow.filter((lesson) => lesson.date.startsWith(month.key));
+  if (new Date().getDate() <= 10 && !reported && lastMonthLessons.length) {
+    tasks.push({
+      level: 1,
+      text: `先月（${month.label}）の売上を確認して、CSVを保存しましょう`,
+      action: {
+        label: "CSVを保存",
+        run: () => {
+          downloadCsv(lastMonthLessons, month.key);
+          try {
+            localStorage.setItem(`tea-lesson-report-${month.key}`, "done");
+          } catch (error) {
+            console.error(error);
+          }
+          showTodo(coming);
+        },
+      },
+    });
+  }
+
+  // 5. 写真がないテーマ
   for (const [theme, dates] of byTheme(coming)) {
-    if ("photo" in dates[0] && !dates.some((lesson) => lesson.photo)) {
-      tasks.push([3, `「${theme}」の写真がまだありません`, theme]);
+    if (!dates.some((lesson) => lesson.photo)) {
+      tasks.push({ level: 3, text: `「${theme}」の写真がまだありません`, href: "#" + encodeURIComponent(theme) });
     }
   }
   if (round !== todoRound || !accessToken) return;
 
+  // 管理画面には件数のボタンだけ。押すと「やること」の画面に移る
+  const open = document.createElement("a");
+  open.className = "todo-open" + (tasks.some((task) => task.level === 0) ? " urgent" : "");
+  open.href = "#todo";
+  open.textContent = tasks.length ? `やること ${tasks.length}件` : "やることはありません";
   const title = document.createElement("h2");
-  title.textContent = tasks.length ? `やること ${tasks.length}件` : "やること";
+  title.className = "todo-title";
+  title.textContent = `やること ${tasks.length}件`;
   const items = tasks
-    .sort((a, b) => a[0] - b[0])
-    .map(([level, text, theme]) => {
-      const item = document.createElement(theme ? "a" : "p");
-      item.className = `task level${level}`;
-      item.textContent = text;
-      if (theme) item.href = "#" + encodeURIComponent(theme); // そのテーマの画面へ
+    .sort((a, b) => a.level - b.level)
+    .map((task) => {
+      const item = document.createElement("div");
+      item.className = `task level${task.level}`;
+      const text = document.createElement(task.href ? "a" : "span");
+      text.textContent = task.text;
+      if (task.href) text.href = task.href;
+      item.append(text);
+      if (task.action) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = task.action.label;
+        button.addEventListener("click", () => {
+          button.disabled = true;
+          task.action.run();
+        });
+        item.append(button);
+      }
       return item;
     });
   if (!items.length) {
@@ -855,5 +1078,8 @@ async function showTodo(coming) {
     none.textContent = "今やることはありません";
     items.push(none);
   }
-  todo.replaceChildren(title, ...items);
+  const list = document.createElement("div");
+  list.className = "task-list";
+  list.append(title, ...items);
+  todo.replaceChildren(open, list);
 }

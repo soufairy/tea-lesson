@@ -1,41 +1,117 @@
-// v0.13：管理者に、届いた参加希望を見せる（script.js の api, say, showLessons を使う）
+// v0.16：管理者に、届いた参加希望を「人ごと」にまとめて見せる（v0.17：お客様と結びつけて確定）
+// （script.js の api, say, showLessons, lessonsNow, dayLabel, today を使う）
 const requests = document.createElement("section");
-requests.className = "office";
+requests.className = "office requests";
 requests.hidden = true;
 document.getElementById("list").before(requests);
 let round = 0;
 
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+async function act(path, options, doneText) {
+  const res = await api(`/rest/v1/${path}`, options);
+  if (res.ok) say(doneText);
+  else say((await res.json().catch(() => ({}))).message ?? "保存できませんでした");
+  await showLessons();
+}
+
 async function showRequests() {
   const mine = ++round;
   if (!accessToken) { requests.hidden = true; requests.replaceChildren(); return; }
-  const res = await api("/rest/v1/reservations?select=*&order=created_at");
+  const [res, peopleRes] = await Promise.all([
+    api("/rest/v1/reservations?select=*&order=created_at"),
+    api("/rest/v1/participants?select=lesson_id,name,customer_id,status"),
+  ]);
   const rows = res.ok ? await res.json() : null;
+  const people = peopleRes.ok ? await peopleRes.json() : [];
   if (mine !== round || !accessToken) return;
-  const title = document.createElement("h2");
-  title.textContent = rows ? `参加希望 ${rows.length}件` : "参加希望を読み込めません（reserve.sql を確認）";
+
+  // 同じ人が一度に送った日をまとめる（v0.16より前の希望は1件ずつ）
+  const groups = new Map();
+  for (const row of rows ?? []) {
+    const key = row.request_id ?? `single-${row.id}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+
+  const title = el("h2", "", rows ? `参加希望 ${groups.size}件` : "参加希望を読み込めません（reserve.sql を確認）");
   requests.replaceChildren(title);
-  for (const r of rows ?? []) {
-    const lesson = lessonsNow.find((l) => l.id === r.lesson_id);
-    const box = document.createElement("p");
-    box.textContent = `${lesson?.date ?? ""} ${lesson?.theme ?? ""}／${r.name} ${r.note} `;
-    for (const [label, path, options] of [
-      ["確定", "rpc/approve_reservation", { method: "POST", body: JSON.stringify({ rid: r.id }) }],
-      ["見送り", `reservations?id=eq.${r.id}`, { method: "DELETE" }],
-    ]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.addEventListener("click", async () => {
-        if (!confirm(`${r.name} さんを「${label}」にしますか？`)) return;
-        button.disabled = true;
-        const done = await api(`/rest/v1/${path}`, options);
-        if (done.ok) say(`${label}にしました。LINEで返事をしてください`);
-        else say((await done.json().catch(() => ({}))).message ?? "保存できませんでした");
-        await showLessons();
-      });
-      box.append(button, " ");
+  if (rows && !groups.size) requests.append(el("p", "hint", "新しい参加希望はありません"));
+
+  for (const items of groups.values()) {
+    const first = items[0];
+    const choose = items.length > 1 && !first.want_all; // どれか1日を選ぶ希望
+    const card = el("article", "request");
+    const head = el("div", "request-head");
+    head.append(el("strong", "", `${first.name} さん`));
+    const when = new Date(first.created_at).toLocaleString("ja-JP", {
+      month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+    });
+    head.append(el("small", "", `${when} 受付`));
+    card.append(head);
+    if (items.length > 1) {
+      card.append(el("p", first.want_all ? "mode all" : "mode",
+        first.want_all ? `選んだ${items.length}日すべてに参加したい` : `${items.length}日のうち、どれか1日でよい`));
     }
-    requests.append(box);
+    if (first.note) card.append(el("p", "request-note", `ひとこと：${first.note}`));
+    // 同じ名前のお客様が1人だけなら、その方として確定する。いなければ新しいお客様になる
+    const same = customersNow.filter((customer) => customer.name === first.name);
+    const visits = same.length === 1
+      ? people.filter((p) => p.customer_id === same[0].id && p.status !== "cancelled"
+          && (lessonsNow.find((l) => l.id === p.lesson_id)?.date ?? "") < today()).length : 0;
+    card.append(el("p", "request-note",
+      same.length === 1 ? `顧客一覧の「${same[0].name}」さんとして記録します（これまでの参加 ${visits}回）`
+      : same.length > 1 ? `同じ名前のお客様が${same.length}人います。新しいお客様として記録されるので、あとで顧客一覧で確かめてください`
+      : "はじめてのお客様として、顧客一覧に登録します"));
+
+    const list = el("ul", "request-dates");
+    for (const row of items) {
+      const lesson = lessonsNow.find((l) => l.id === row.lesson_id);
+      const left = lesson ? lesson.capacity - lesson.booked : 0;
+      const line = el("li");
+      line.append(el("span", "", lesson ? `${dayLabel(lesson.date)}　${lesson.theme}` : "削除された予定"));
+
+      // 確定する前に気づきたいこと
+      const warns = [];
+      if (lesson && left <= 0) warns.push("満席");
+      if (lesson && lesson.date < today()) warns.push("開催日が過ぎています");
+      if (lesson && lesson.is_public === false) warns.push("非表示の予定");
+      if (people.some((p) => p.lesson_id === row.lesson_id && p.name === row.name && p.status !== "cancelled")) warns.push("同じ名前の参加者がいます");
+      if (warns.length) line.append(el("small", "warn", warns.join("・")));
+      else if (lesson) line.append(el("small", "", `残席${left}名`));
+
+      const ok = el("button", "", choose ? "この日で確定" : "確定");
+      ok.type = "button";
+      ok.disabled = !lesson || left <= 0;
+      ok.addEventListener("click", () => {
+        const extra = choose ? "\nほかの日の希望は自動で片付きます。" : "";
+        if (!confirm(`${row.name} さんを ${dayLabel(lesson.date)} の参加者に確定しますか？${extra}`)) return;
+        ok.disabled = true;
+        // 確定のたびに顧客一覧を読み直しているので、「全部参加したい」方の2日目以降も同じお客様になる
+        const match = customersNow.filter((customer) => customer.name === row.name);
+        const body = { rid: row.id, ...(match.length === 1 ? { cid: match[0].id } : {}) };
+        act("rpc/approve_reservation", { method: "POST", body: JSON.stringify(body) },
+          `${row.name} さんを確定しました。LINEで確定の連絡をしてください`);
+      });
+      line.append(ok);
+      list.append(line);
+    }
+    card.append(list);
+
+    const skip = el("button", "skip", items.length > 1 ? "この方の希望をまとめて見送り" : "見送り");
+    skip.type = "button";
+    skip.addEventListener("click", () => {
+      if (!confirm(`${first.name} さんの希望を見送りにしますか？（元に戻せません）`)) return;
+      act(`reservations?id=in.(${items.map((r) => r.id).join(",")})`, { method: "DELETE" },
+        "見送りにしました。LINEでお返事をしてください");
+    });
+    card.append(skip);
+    requests.append(card);
   }
   requests.hidden = false;
 }
