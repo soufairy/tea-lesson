@@ -1338,3 +1338,7 @@ dialog h2, .sheet-title { text-wrap: balance; }
 .spare summary { min-height: 40px; color: var(--stone); font-size: 0.875rem; line-height: 40px; cursor: pointer; }
 .spare-body { display: grid; gap: 8px; }
 .who-picker .warn-text { white-space: pre-line; }
+
+/* ---------- v0.26：残席がいつの数か ---------- */
+.seats-note { margin: 10px 0 0; color: var(--stone); font-size: 0.8125rem; line-height: 1.7; text-wrap: pretty; }
+#seats-note .seats-note { margin: 0 4px 16px; }

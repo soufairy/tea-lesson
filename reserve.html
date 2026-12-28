@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.25">
+<link rel="stylesheet" href="style.css?v=0.26">
 </head>
 <body class="public">
 <header class="site-header">
@@ -42,7 +42,7 @@
 <section id="confirm" class="sheet" hidden>
   <h2 class="sheet-title">この内容で送りますか？</h2>
   <dl class="summary" id="summary"></dl>
-  <p class="hint">まだ予約は確定しません。LINEのお返事をお待ちください。</p>
+  <p class="hint">まだ予約は確定しません。LINEのお返事をお待ちください。<br>お申し込みが重なると、ご参加いただけない場合があります。</p>
   <div class="dialog-actions">
     <button id="back" type="button">戻って直す</button>
     <button id="send" type="button">送信する</button>
@@ -82,7 +82,8 @@
   <a href="./#guide" data-tab="guide"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/></svg><span>ご案内</span></a>
 </nav>
 
-<script src="mine.js?v=0.25"></script>
+<script src="seats.js?v=0.26"></script>
+<script src="mine.js?v=0.26"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const theme = new URLSearchParams(location.search).get("theme");
@@ -146,6 +147,7 @@ async function load() {
     });
     $("dates").replaceChildren(...boxes);
     const open = lessons.some((l) => l.booked < l.capacity);
+    if (open) $("dates").append(seatsNote());
     if (!open) {
       const none = document.createElement("p");
       none.className = "hint";

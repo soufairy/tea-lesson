@@ -86,6 +86,7 @@ function themeCard(theme, dates) {
   const open = dates.some((lesson) => lesson.booked < lesson.capacity);
   const join = el(open ? "a" : "p", open ? "apply" : "apply closed", open ? "このレッスンに申し込む" : "すべての日程が満席です");
   if (open) join.href = `reserve.html?theme=${encodeURIComponent(theme)}`;
+  if (open) item.append(seatsNote());
   item.append(join);
   return item;
 }

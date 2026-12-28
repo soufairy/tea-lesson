@@ -90,6 +90,12 @@ function showPage() {
 
   const listView = view === "menu" || view === "lessons";
   menu.hidden = !listView;
+  // v0.26：お客様向けの一覧に、残席がいつの数かを添える
+  const seatsBox = document.getElementById("seats-note");
+  if (seatsBox) {
+    seatsBox.hidden = !listView || !items.length;
+    if (items.length && !seatsBox.firstChild) seatsBox.append(seatsNote());
+  }
   back.hidden = view !== "theme" && view !== "archive";
   back.href = isAdminPage ? "#lessons" : "#";
   back.textContent = isAdminPage ? "← 予定の一覧へ" : "← レッスンの一覧へ";
