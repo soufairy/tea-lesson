@@ -1064,3 +1064,8 @@ nav .price { color: var(--stone); font-family: var(--gothic); font-size: 0.8125r
 nav .price strong { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
 /* v0.19.2：料金は目立たせず、時間と同じ控えめな文字に */
 nav .price strong { color: inherit; font-size: inherit; font-weight: 400; }
+
+/* v0.20：LINEの表示名 */
+.line-name { color: var(--stone); font-family: var(--gothic); font-size: 0.75rem; font-weight: 400; }
+p.line-name { margin: -8px 0 0; font-size: 0.8125rem; }
+.request-who { display: grid; gap: 0; }

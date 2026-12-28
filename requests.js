@@ -49,7 +49,10 @@ async function showRequests() {
     const choose = items.length > 1 && !first.want_all; // どれか1日を選ぶ希望
     const card = el("article", "request");
     const head = el("div", "request-head");
-    head.append(el("strong", "", `${first.name} さん`));
+    const who = el("span", "request-who");
+    who.append(el("strong", "", `${first.name} さん`));
+    if (first.line_name && first.line_name !== first.name) who.append(el("small", "line-name", `LINE：${first.line_name}`));
+    head.append(who);
     const when = new Date(first.created_at).toLocaleString("ja-JP", {
       month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
     });
@@ -61,7 +64,7 @@ async function showRequests() {
     }
     if (first.note) card.append(el("p", "request-note", `ひとこと：${first.note}`));
     // 同じ名前のお客様が1人だけなら、その方として確定する。いなければ新しいお客様になる
-    const same = customersNow.filter((customer) => customer.name === first.name);
+    const same = customersNow.filter((customer) => sameName(customer.name, first.name));
     const visits = same.length === 1
       ? people.filter((p) => p.customer_id === same[0].id && p.status !== "cancelled"
           && (lessonsNow.find((l) => l.id === p.lesson_id)?.date ?? "") < today()).length : 0;
@@ -85,7 +88,7 @@ async function showRequests() {
       if (lesson && left <= 0) warns.push("満席");
       if (lesson && lesson.date < today()) warns.push("開催日が過ぎています");
       if (lesson && lesson.is_public === false) warns.push("非表示の予定");
-      if (people.some((p) => p.lesson_id === row.lesson_id && p.name === row.name && p.status !== "cancelled")) warns.push("同じ名前の参加者がいます");
+      if (people.some((p) => p.lesson_id === row.lesson_id && sameName(p.name, row.name) && p.status !== "cancelled")) warns.push("同じ名前の参加者がいます");
       if (warns.length) line.append(el("small", "warn", warns.join("・")));
       else if (lesson) line.append(el("small", "", `残席${left}名`));
 
@@ -97,7 +100,7 @@ async function showRequests() {
         if (!confirm(`${row.name} さんを ${dayLabel(lesson.date)} の参加者に確定しますか？${extra}`)) return;
         ok.disabled = true;
         // 確定のたびに顧客一覧を読み直しているので、「全部参加したい」方の2日目以降も同じお客様になる
-        const match = customersNow.filter((customer) => customer.name === row.name);
+        const match = customersNow.filter((customer) => sameName(customer.name, row.name));
         const body = { rid: row.id, ...(match.length === 1 ? { cid: match[0].id } : {}) };
         act("rpc/approve_reservation", { method: "POST", body: JSON.stringify(body) },
           `${row.name} さんを確定しました。LINEで確定の連絡をしてください`);

@@ -87,7 +87,7 @@ function renderCustomerList(history) {
 
   const search = node("input", "customer-search");
   search.type = "search";
-  search.placeholder = "お名前・メモで探す";
+  search.placeholder = "お名前・LINE名・メモで探す";
   search.value = customerSearch;
   const chips = node("div", "chips");
   chips.setAttribute("role", "group");
@@ -110,7 +110,7 @@ function renderCustomerList(history) {
     // 最近来てくださった順。まだ参加のない方は名前順で最後に
     const shown = all
       .filter((f) => matchesFilter(f))
-      .filter((f) => !customerSearch || f.customer.name.includes(customerSearch) || (f.customer.memo ?? "").includes(customerSearch))
+      .filter((f) => !customerSearch || [f.customer.name, f.customer.line_name ?? "", f.customer.memo ?? ""].some((text) => text.includes(customerSearch)))
       .sort((a, b) => b.last.localeCompare(a.last) || a.customer.name.localeCompare(b.customer.name, "ja"));
 
     list.replaceChildren(...shown.map(({ customer, done, next }) => {
@@ -119,6 +119,7 @@ function renderCustomerList(history) {
       link.href = `#customer-${customer.id}`;
       const top = node("span", "customer-top");
       top.append(node("strong", "", customer.name));
+      if (customer.line_name && customer.line_name !== customer.name) top.append(node("span", "line-name", `LINE：${customer.line_name}`));
       if (next) top.append(node("span", "next-badge", `次回 ${dayLabel(next.lesson.date)}`));
       link.append(top);
       link.append(node("small", "", done.length
@@ -145,6 +146,7 @@ function renderCustomerDetail(id, visits) {
     return;
   }
   const title = node("h2", "", `${customer.name} さん`);
+  const line = node("p", "line-name", customer.line_name ? `LINEの表示名：${customer.line_name}` : "LINEの表示名：未登録");
   const confirmed = visits.filter((visit) => visit.status === "confirmed");
   const done = confirmed.filter((visit) => visit.lesson.date < today());
   const summary = node("p", "customer-summary",
@@ -178,7 +180,7 @@ function renderCustomerDetail(id, visits) {
   back.href = "#customers";
   const row = node("div", "row");
   row.append(edit, remove);
-  customerBox.replaceChildren(back, title, summary, memo, node("h3", "", "参加の履歴"), table, row);
+  customerBox.replaceChildren(back, title, line, summary, memo, node("h3", "", "参加の履歴"), table, row);
 }
 
 function openCustomer(customer) {
@@ -186,6 +188,7 @@ function openCustomer(customer) {
   customerForm.reset();
   customerForm.elements.name.value = customer?.name ?? "";
   customerForm.elements.memo.value = customer?.memo ?? "";
+  customerForm.elements.line_name.value = customer?.line_name ?? "";
   document.getElementById("customer-title").textContent = customer ? "お客様の情報" : "お客様を登録";
   customerDialog.querySelector(".dialog-note").textContent = "";
   customerDialog.showModal();
@@ -196,12 +199,13 @@ customerForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const name = customerForm.elements.name.value.trim();
   const memo = customerForm.elements.memo.value.trim();
+  const line_name = customerForm.elements.line_name.value.trim();
   if (!name) return say("お名前を入力してください");
-  const twin = customersNow.find((customer) => customer.name === name && customer.id !== editingCustomerId);
+  const twin = customersNow.find((customer) => sameName(customer.name, name) && customer.id !== editingCustomerId);
   if (twin && !confirm(`「${name}」さんは、すでに顧客一覧にいます。別の方として登録しますか？`)) return;
   const ok = editingCustomerId
-    ? await save(`customers?id=eq.${editingCustomerId}`, "PATCH", { name, memo })
-    : await save("customers", "POST", { name, memo });
+    ? await save(`customers?id=eq.${editingCustomerId}`, "PATCH", { name, memo, line_name })
+    : await save("customers", "POST", { name, memo, line_name });
   if (ok) customerDialog.close();
 });
 document.getElementById("customer-cancel").addEventListener("click", () => customerDialog.close());

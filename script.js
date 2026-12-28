@@ -247,7 +247,7 @@ function flattenLesson(lesson) {
 
 async function loadCustomers() {
   try {
-    const res = await api("/rest/v1/customers?select=id,name,memo&order=name");
+    const res = await api("/rest/v1/customers?select=id,name,memo,line_name&order=name");
     return res.ok ? await res.json() : [];
   } catch (error) {
     console.error(error);
@@ -255,10 +255,16 @@ async function loadCustomers() {
   }
 }
 
+// v0.20：名前を照らし合わせるときは、空白（全角・半角）を無視する（「山田 花子」と「山田花子」を同じ方に）
+function sameName(a, b) {
+  const plain = (text) => String(text ?? "").replace(/[\s\u3000]/g, "");
+  return plain(a) !== "" && plain(a) === plain(b);
+}
+
 // 名前からお客様を探し、いなければ新しく登録してidを返す（「（名前未登録）」は null）
 async function customerIdFor(name) {
   if (name === "（名前未登録）") return null;
-  const same = customersNow.filter((customer) => customer.name === name);
+  const same = customersNow.filter((customer) => sameName(customer.name, name));
   if (same.length) return same[0].id;
   const res = await api("/rest/v1/customers", { method: "POST", body: JSON.stringify({ name }) });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
@@ -819,7 +825,7 @@ personForm.addEventListener("submit", async (event) => {
     (person) => person.lesson_id === personLessonId && person.name === name && name !== "（名前未登録）"
   );
   if (same && !confirm(`${name} さんは、この日の参加者にすでにいます。もう1人追加しますか？`)) return;
-  if (customersNow.filter((customer) => customer.name === name).length > 1) {
+  if (customersNow.filter((customer) => sameName(customer.name, name)).length > 1) {
     say(`「${name}」さんが顧客一覧に複数います。いちばん上の方と結びつけます`);
   }
   const button = personForm.querySelector("button:not([type])");

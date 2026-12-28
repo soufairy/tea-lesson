@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.19.2">
+<link rel="stylesheet" href="style.css?v=0.20">
 </head>
 <body class="public">
 <header class="site-header">
@@ -25,10 +25,11 @@
     <label class="check"><input type="radio" name="mode" value="any" checked> どれか1日に参加できればよい</label>
     <label class="check"><input type="radio" name="mode" value="all"> 選んだ日すべてに参加したい</label>
   </fieldset>
-  <p><label>お名前（LINEの表示名）<input id="name" maxlength="40" autocomplete="nickname" aria-describedby="name-error"></label></p>
+  <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="例：山田 花子" aria-describedby="name-error"></label></p>
   <p class="field-error" id="name-error" aria-live="polite"></p>
+  <p><label><span>LINEの表示名<span class="optional">お名前と違う場合</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
   <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="アレルギーなど、事前に伝えたいこと"></label></p>
-  <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>お名前とひとことは、レッスンの受付と準備だけに使います。</p>
+  <p class="hint">当サロンは、ご紹介・お会いしたことのある方限定の教室です。<br>お名前・LINEの表示名・ひとことは、レッスンの受付と準備だけに使います。</p>
   <button id="next">入力内容を確認する</button>
 </form>
 
@@ -117,12 +118,13 @@ $("request").addEventListener("submit", (event) => {
   if (!picked().length) { $("dates-error").textContent = "参加できる日を1つ以上選んでください"; ok = false; }
   const name = $("name").value.trim();
   if (!name) { $("name-error").textContent = "お名前を入力してください"; ok = false; }
-  else if (name.length < 2) { $("name-error").textContent = "お名前が短すぎるようです。LINEの表示名で入力してください"; ok = false; }
+  else if (name.length < 2) { $("name-error").textContent = "お名前が短すぎるようです。フルネームで入力してください"; ok = false; }
   if (!ok) return;
   const rows = [
     ["参加できる日", picked().map((l) => dayLabel(l.date)).join("、")],
     ...(picked().length > 1 ? [["希望", document.querySelector('[name="mode"]:checked').value === "all" ? "選んだ日すべてに参加したい" : "どれか1日に参加できればよい"]] : []),
     ["お名前", name],
+    ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
     ["ひとこと", $("note").value.trim() || "なし"],
   ];
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => {
@@ -143,6 +145,7 @@ $("send").addEventListener("click", async () => {
   const wantAll = document.querySelector('[name="mode"]:checked').value === "all" && picked().length > 1;
   const body = picked().map((l) => ({
     lesson_id: l.id, name: $("name").value.trim(), note: $("note").value.trim(),
+    line_name: $("line-name").value.trim(),
     ...(requestId ? { request_id: requestId } : {}), want_all: wantAll,
   }));
   try {
