@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>管理画面｜Mallow Garden</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<link rel="stylesheet" href="style.css?v=0.18">
+</head>
+<body class="admin">
+<header class="app-header">
+  <a class="brand" href="#todo">Mallow Garden<small>管理画面</small></a>
+  <span class="screen-title" id="screen-title"></span>
+  <button id="logout" type="button" hidden>ログアウト</button>
+</header>
+
+<!-- メニュー：スマホでは画面の下のタブ、広い画面では左のサイドバー -->
+<nav class="tabs" aria-label="管理メニュー">
+  <a href="#todo" data-view="todo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/></svg><span>やること</span><b class="badge" id="tab-todo-count"></b></a>
+  <a href="#requests" data-view="requests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v10H8l-4 4z"/></svg><span>参加希望</span><b class="badge" id="tab-requests-count"></b></a>
+  <a href="#lessons" data-view="lessons"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>予定</span><b class="badge" id="tab-lessons-count"></b></a>
+  <a href="#customers" data-view="customers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span>お客様</span><b class="badge" id="tab-customers-count"></b></a>
+  <a href="#sales" data-view="sales"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V11M12 19V5M19 19v-6"/></svg><span>売上</span><b class="badge" id="tab-sales-count"></b></a>
+</nav>
+
+<main class="app-main">
+<!-- ログインしていないときだけ見える -->
+<section id="admin" class="office login-card">
+  <h2>管理者ログイン</h2>
+  <form id="login">
+    <p><label>メール<input id="email" type="email" required autocomplete="username"></label></p>
+    <p><label>パスワード<input id="password" type="password" required autocomplete="current-password"></label></p>
+    <button>ログイン</button>
+  </form>
+  <p class="hint">お客様向けのページは <a href="./">こちら</a> です。</p>
+</section>
+
+<section id="todo" class="office todo" hidden></section>
+<section id="sales" class="office" hidden></section>
+<section id="notice" class="office" hidden>
+  <h2>LINE用の案内文</h2>
+  <p>今日以降の日程と残席から文面を作ります。挨拶の文は送る前に足してください。</p>
+  <button id="notice-make" type="button">案内文を作ってコピー</button>
+  <textarea id="notice-text" rows="14" readonly hidden></textarea>
+</section>
+
+<!-- 管理者にだけ見える操作ボタン -->
+<div id="admin-bar" class="admin-bar" hidden>
+  <button id="add-open" type="button">＋ 予定を追加</button>
+  <a class="bar-link" href="#customers">お客様一覧</a>
+</div>
+<!-- 管理者用：お客様（顧客マスタ）の画面。customers.js が中身を作る -->
+<section id="customers" class="office customers" hidden></section>
+
+<ul id="list"></ul>
+
+<!-- 管理者用：終わったレッスンは別の欄にまとめる -->
+<details id="past" class="office past" hidden>
+  <summary>過去のレッスン（振り返り）</summary>
+  <p class="past-note">終わったレッスンです。お客様には表示されません。</p>
+  <ul id="past-list"></ul>
+</details>
+
+</main>
+
+<!-- 予定の追加・編集（モーダル） -->
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <form id="add">
+    <h2 id="add-title">予定を追加</h2>
+    <p><label>開催日<input name="date" type="date" required></label></p>
+    <p><label>テーマ<input name="theme" required maxlength="60" list="theme-list" placeholder="例：台湾紅茶を愉しむお茶会"></label></p>
+    <datalist id="theme-list"></datalist>
+    <p id="desc-row"><label>説明（お客様のページに表示）<textarea name="description" rows="3" maxlength="300" placeholder="例：台湾で出会った、日月潭紅茶を中心にご紹介します。"></textarea></label></p>
+    <div class="pair">
+      <label>開始<input name="start" type="time" value="10:00" required></label>
+      <label>終了<input name="end" type="time" value="12:00" required></label>
+    </div>
+    <div class="pair">
+      <label>定員（名）<input name="capacity" type="number" inputmode="numeric" min="1" value="6" required></label>
+      <label>料金（円）<input name="fee" type="number" inputmode="numeric" min="0" value="5000" required></label>
+    </div>
+    <label class="check" id="public-row"><input name="is_public" type="checkbox" checked> お客様のページに表示する</label>
+    <p class="dialog-note" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="add-cancel" type="button">やめる</button>
+      <button id="add-submit">追加する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 参加者の追加（モーダル） -->
+<dialog id="person-dialog" aria-labelledby="person-title">
+  <form id="person-form">
+    <h2 id="person-title">参加者を追加</h2>
+    <p><label>お名前<input name="name" required maxlength="40" list="customer-list" autocomplete="off"></label></p>
+    <datalist id="customer-list"></datalist>
+    <p class="hint">登録済みのお客様は、候補から選ぶと同じ方として記録されます。</p>
+    <p><label>メモ（任意）<input name="note" maxlength="100" placeholder="アレルギー、初参加など"></label></p>
+    <p class="dialog-note" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="person-cancel" type="button">やめる</button>
+      <button>追加する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- お客様の情報の編集（モーダル） -->
+<dialog id="customer-dialog" aria-labelledby="customer-title">
+  <form id="customer-form">
+    <h2 id="customer-title">お客様の情報</h2>
+    <p><label>お名前<input name="name" required maxlength="40"></label></p>
+    <p><label>メモ（任意）<textarea name="memo" rows="4" maxlength="500" placeholder="好み、ご紹介者、気をつけることなど"></textarea></label></p>
+    <p class="hint">健康に関わること（アレルギーなど）は、レッスンの準備に必要な範囲だけにしてください。</p>
+    <p class="dialog-note" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button id="customer-cancel" type="button">やめる</button>
+      <button>保存する</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 操作の結果を画面の下に数秒だけ出す場所 -->
+<p id="message" role="status"></p>
+
+<script src="script.js?v=0.18"></script>
+<script src="requests.js?v=0.18"></script>
+<script src="customers.js?v=0.18"></script>
+<script src="pages.js?v=0.18"></script>
+</body>
+</html>

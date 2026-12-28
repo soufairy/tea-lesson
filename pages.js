@@ -1,31 +1,38 @@
-// v0.12：テーマを選ぶ画面と、テーマごとの画面を切り替える
-// script.js が作る .lesson と .title を利用する（script.js は変更しない）
+// 画面の切り替え（v0.12〜、v0.18で作り直し）
+// お客様向け（index.html）：「#」テーマの一覧 →「#テーマ名」テーマのページ、「#archive」これまでのレッスン
+// 管理画面（admin.html）：「#todo」やること、「#requests」参加希望、「#lessons」予定、
+//   「#テーマ名」テーマのページ、「#customers」お客様、「#sales」売上
+// 選んだ画面の名前を body の data-view に入れ、表示の切り替えは style.css が受け持つ
 const lessonList = document.getElementById("list");
+const isAdminPage = document.body.classList.contains("admin");
 const menu = document.createElement("nav");
+menu.className = "theme-menu";
 const back = document.createElement("a");
-back.href = "#";
 back.className = "back";
-back.textContent = "← テーマの一覧へ";
 lessonList.before(menu, back);
 
-// 見た目は style.css にまとめた（v0.14）
+const TITLES = { todo: "やること", requests: "参加希望", lessons: "予定", theme: "予定", customers: "お客様", sales: "売上" };
 
 function showPage() {
-  const items = [...lessonList.querySelectorAll(".lesson")];
+  const items = [...lessonList.querySelectorAll(":scope > .lesson")];
   const name = (item) => item.querySelector(".title")?.textContent.trim() ?? "";
   let wanted = "";
-  try { wanted = decodeURIComponent(location.hash.slice(1)); } catch {}
+  try {
+    wanted = decodeURIComponent(location.hash.slice(1));
+  } catch {}
   const found = items.some((item) => name(item) === wanted);
-  // v0.16：「#todo」はやることの画面。v0.17：「#customers」「#customer-番号」はお客様の画面
-  const view = wanted === "todo" ? "todo"
-    : /^customers?(-\d+)?$/.test(wanted) ? "customers"
-    : /^sales(-\d{4}-\d{2})?$/.test(wanted) ? "sales" : "";
-  const todoView = view !== ""; // 下の処理では「特別な画面」として同じに扱う
-  document.body.classList.toggle("view-todo", view === "todo");
-  document.body.classList.toggle("view-customers", view === "customers");
-  document.body.classList.toggle("view-sales", view === "sales");
-  document.body.classList.toggle("view-theme", found); // テーマの画面では、管理の欄を隠す
 
+  let view;
+  if (found) view = "theme";
+  else if (!isAdminPage) view = wanted === "archive" ? "archive" : "menu";
+  else if (wanted === "requests") view = "requests";
+  else if (wanted === "lessons") view = "lessons";
+  else if (/^customers?(-\d+)?$/.test(wanted)) view = "customers";
+  else if (/^sales(-\d{4}-\d{2})?$/.test(wanted)) view = "sales";
+  else view = "todo";
+  document.body.dataset.view = view;
+
+  // テーマの一覧（カードに候補日を小さく添える）
   menu.replaceChildren(...items.map((item) => {
     const card = document.createElement("a");
     card.className = "card";
@@ -41,7 +48,6 @@ function showPage() {
     text.className = "card-text";
     const label = document.createElement("span");
     label.textContent = name(item);
-    // v0.16：候補日を小さく（例：1/18(月)・2/8(月) 満席）
     const days = [...item.querySelectorAll(".dates > li")].map((row) => {
       const m = row.querySelector(".day")?.textContent.match(/(\d+)月(\d+)日（(.)）/);
       const full = row.querySelector(".seats.full");
@@ -55,19 +61,30 @@ function showPage() {
     return card;
   }));
 
-  menu.hidden = found || todoView;
-  back.hidden = !found && !todoView;
-  back.textContent = todoView ? "← 管理画面へ" : "← テーマの一覧へ";
-  // 戻るリンクは、いま見ている画面の上に置く
-  const todoBox = document.getElementById({ customers: "customers", sales: "sales" }[view] ?? "todo");
-  if (todoView && todoBox) todoBox.before(back);
-  else if (back.nextElementSibling !== lessonList) lessonList.before(back);
-  // 読み込み中などの文章は、そのまま見せる
-  lessonList.hidden = todoView || (!found && items.length > 0);
+  const listView = view === "menu" || view === "lessons";
+  menu.hidden = !listView;
+  back.hidden = view !== "theme" && view !== "archive";
+  back.href = isAdminPage ? "#lessons" : "#";
+  back.textContent = isAdminPage ? "← 予定の一覧へ" : "← レッスンの一覧へ";
+  // 読み込み中などの文章は、一覧の画面ではそのまま見せる
+  lessonList.hidden = view !== "theme" && !(listView && items.length === 0);
   for (const item of items) item.hidden = name(item) !== wanted;
+
+  // 管理画面：いまの画面のタブを目立たせ、ヘッダーに画面の名前を出す
+  for (const tab of document.querySelectorAll(".tabs a")) {
+    const on = tab.dataset.view === (view === "theme" ? "lessons" : view);
+    tab.classList.toggle("active", on);
+    if (on) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+  const title = document.getElementById("screen-title");
+  if (title) title.textContent = TITLES[view] ?? "";
 }
 
-addEventListener("hashchange", () => { showPage(); scrollTo(0, 0); });
+addEventListener("hashchange", () => {
+  showPage();
+  scrollTo(0, 0);
+});
 // 一覧が作り直されたら、表示もやり直す
-new MutationObserver(showPage).observe(lessonList, { childList: true, subtree: true });
+new MutationObserver(showPage).observe(lessonList, { childList: true });
 showPage();

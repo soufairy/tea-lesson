@@ -7,115 +7,39 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.17.1">
+<link rel="stylesheet" href="style.css?v=0.18">
 </head>
-<body>
-<header class="top">
-  <h1>紅茶レッスンのご案内</h1>
-  <p>テーマごとに、候補日と残席をご覧いただけます。</p>
+<body class="public">
+<header class="site-header">
+  <a class="brand" href="#">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
 </header>
 
-<!-- ここから下の2つは、ログイン中の管理者にだけ見える -->
-<section id="todo" class="office todo" hidden></section>
-<section id="sales" class="office" hidden></section>
-<section id="notice" class="office" hidden>
-  <h2>LINE用の案内文</h2>
-  <p>今日以降の日程と残席から文面を作ります。挨拶の文は送る前に足してください。</p>
-  <button id="notice-make" type="button">案内文を作ってコピー</button>
-  <textarea id="notice-text" rows="14" readonly hidden></textarea>
-</section>
+<main>
+  <section class="top">
+    <h1>紅茶レッスンのご案内</h1>
+    <p>テーマごとに、候補日と残席をご覧いただけます。</p>
+  </section>
 
-<!-- 管理者にだけ見える操作ボタン -->
-<div id="admin-bar" class="admin-bar" hidden>
-  <button id="add-open" type="button">＋ 予定を追加</button>
-  <a class="bar-link" href="#customers">お客様一覧</a>
-</div>
-<!-- 管理者用：お客様（顧客マスタ）の画面。customers.js が中身を作る -->
-<section id="customers" class="office customers" hidden></section>
+  <ul id="list"></ul>
 
-<ul id="list"></ul>
+  <!-- これまでのレッスン：入口のボタンと、その画面（#archive） -->
+  <a id="archive-open" class="archive-open" href="#archive" hidden>これまでのレッスンを見る</a>
+  <section id="archive" class="archive">
+    <h2>これまでのレッスン</h2>
+    <p class="hint">これまでに開催したレッスンのテーマです。</p>
+    <ul id="archive-list"></ul>
+  </section>
+</main>
 
-<!-- 管理者用：終わったレッスンは別の欄にまとめる -->
-<details id="past" class="office past" hidden>
-  <summary>過去のレッスン（振り返り）</summary>
-  <p class="past-note">終わったレッスンです。お客様には表示されません。</p>
-  <ul id="past-list"></ul>
-</details>
+<footer class="site-footer">
+  <p class="footer-brand">Mallow Garden</p>
+  <p>横浜山手 Tea &amp; Flower Salon<br>紅茶とハーブと花で彩る、やさしい時間</p>
+  <p class="footer-note">ご紹介・お会いしたことのある方限定の教室です。<br>ご質問やお申し込みは、LINEまたはInstagramのDMでどうぞ。</p>
+  <p><a href="https://www.instagram.com/mallow.garden.tea/" rel="noopener" target="_blank">Instagram</a></p>
+  <p class="footer-small"><a href="admin.html">管理者の方</a>　<small>v0.18</small></p>
+</footer>
 
-<details id="admin" class="office">
-  <summary>管理者ログイン</summary>
-  <form id="login">
-    <p><label>メール<input id="email" type="email" required autocomplete="username"></label></p>
-    <p><label>パスワード<input id="password" type="password" required autocomplete="current-password"></label></p>
-    <button>ログイン</button>
-  </form>
-  <button id="logout" type="button" hidden>ログアウト</button>
-</details>
-
-<!-- 予定の追加・編集（モーダル） -->
-<dialog id="add-dialog" aria-labelledby="add-title">
-  <form id="add">
-    <h2 id="add-title">予定を追加</h2>
-    <p><label>開催日<input name="date" type="date" required></label></p>
-    <p><label>テーマ<input name="theme" required maxlength="60" list="theme-list" placeholder="例：台湾紅茶を愉しむお茶会"></label></p>
-    <datalist id="theme-list"></datalist>
-    <p id="desc-row"><label>説明（お客様のページに表示）<textarea name="description" rows="3" maxlength="300" placeholder="例：台湾で出会った、日月潭紅茶を中心にご紹介します。"></textarea></label></p>
-    <div class="pair">
-      <label>開始<input name="start" type="time" value="10:00" required></label>
-      <label>終了<input name="end" type="time" value="12:00" required></label>
-    </div>
-    <div class="pair">
-      <label>定員（名）<input name="capacity" type="number" inputmode="numeric" min="1" value="6" required></label>
-      <label>料金（円）<input name="fee" type="number" inputmode="numeric" min="0" value="5000" required></label>
-    </div>
-    <label class="check" id="public-row"><input name="is_public" type="checkbox" checked> お客様のページに表示する</label>
-    <p class="dialog-note" aria-live="polite"></p>
-    <div class="dialog-actions">
-      <button id="add-cancel" type="button">やめる</button>
-      <button id="add-submit">追加する</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- 参加者の追加（モーダル） -->
-<dialog id="person-dialog" aria-labelledby="person-title">
-  <form id="person-form">
-    <h2 id="person-title">参加者を追加</h2>
-    <p><label>お名前<input name="name" required maxlength="40" list="customer-list" autocomplete="off"></label></p>
-    <datalist id="customer-list"></datalist>
-    <p class="hint">登録済みのお客様は、候補から選ぶと同じ方として記録されます。</p>
-    <p><label>メモ（任意）<input name="note" maxlength="100" placeholder="アレルギー、初参加など"></label></p>
-    <p class="dialog-note" aria-live="polite"></p>
-    <div class="dialog-actions">
-      <button id="person-cancel" type="button">やめる</button>
-      <button>追加する</button>
-    </div>
-  </form>
-</dialog>
-
-<!-- お客様の情報の編集（モーダル） -->
-<dialog id="customer-dialog" aria-labelledby="customer-title">
-  <form id="customer-form">
-    <h2 id="customer-title">お客様の情報</h2>
-    <p><label>お名前<input name="name" required maxlength="40"></label></p>
-    <p><label>メモ（任意）<textarea name="memo" rows="4" maxlength="500" placeholder="好み、ご紹介者、気をつけることなど"></textarea></label></p>
-    <p class="hint">健康に関わること（アレルギーなど）は、レッスンの準備に必要な範囲だけにしてください。</p>
-    <p class="dialog-note" aria-live="polite"></p>
-    <div class="dialog-actions">
-      <button id="customer-cancel" type="button">やめる</button>
-      <button>保存する</button>
-    </div>
-  </form>
-</dialog>
-
-<footer class="bottom"><small>v0.17.1</small></footer>
-
-<!-- 操作の結果を画面の下に数秒だけ出す場所 -->
-<p id="message" role="status"></p>
-
-<script src="script.js?v=0.17.1"></script>
-<script src="requests.js?v=0.17"></script>
-<script src="customers.js?v=0.17"></script>
-<script src="pages.js?v=0.17.1"></script>
+<script src="public.js?v=0.18"></script>
+<script src="pages.js?v=0.18"></script>
 </body>
 </html>

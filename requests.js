@@ -41,6 +41,7 @@ async function showRequests() {
 
   const title = el("h2", "", rows ? `参加希望 ${groups.size}件` : "参加希望を読み込めません（reserve.sql を確認）");
   requests.replaceChildren(title);
+  if (typeof setBadge === "function") setBadge("requests", groups.size); // v0.18：下のタブの件数
   if (rows && !groups.size) requests.append(el("p", "hint", "新しい参加希望はありません"));
 
   for (const items of groups.values()) {
@@ -74,7 +75,10 @@ async function showRequests() {
       const lesson = lessonsNow.find((l) => l.id === row.lesson_id);
       const left = lesson ? lesson.capacity - lesson.booked : 0;
       const line = el("li");
-      line.append(el("span", "", lesson ? `${dayLabel(lesson.date)}　${lesson.theme}` : "削除された予定"));
+      const what = el("span", "request-what");
+      if (lesson) what.append(el("strong", "", dayLabel(lesson.date)), el("small", "", lesson.theme));
+      else what.append(el("strong", "", "削除された予定"));
+      line.append(what);
 
       // 確定する前に気づきたいこと
       const warns = [];

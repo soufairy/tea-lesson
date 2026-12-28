@@ -7,9 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.17">
+<link rel="stylesheet" href="style.css?v=0.18">
 </head>
-<body>
+<body class="public">
+<header class="site-header">
+  <a class="brand" href="./">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
+</header>
 <header class="top"><h1>参加希望</h1><p id="theme-name" class="theme-name" hidden></p><p>送信した時点では、まだ予約は確定していません。<br>LINEでのお返事をお待ちください。</p></header>
 <form id="request" class="sheet" novalidate>
   <fieldset class="choices">
@@ -42,6 +45,10 @@
 
 <p id="result" role="status"></p>
 <p class="links"><a href="./">← 日程のページへ</a></p>
+<footer class="site-footer">
+  <p class="footer-brand">Mallow Garden</p>
+  <p>横浜山手 Tea &amp; Flower Salon</p>
+</footer>
 <script>
 const URL_BASE = "https://rvrlmehifqgyafqtsduq.supabase.co/rest/v1/";
 const KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";

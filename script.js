@@ -86,7 +86,8 @@ function setSession(data) {
   }
   form.hidden = !!accessToken;
   logout.hidden = !accessToken;
-  admin.querySelector("summary").textContent = accessToken ? "管理メニュー" : "管理者ログイン";
+  // v0.18：ログイン中かどうかで、ログインの欄と管理の画面を切り替える（style.css が見る）
+  document.body.classList.toggle("signed-in", !!accessToken);
 }
 
 // 引換券で新しい通行証をもらう。同時に2回走らないよう、進行中のものを使い回す
@@ -1064,6 +1065,12 @@ const TODO_GROUPS = {
 };
 
 let todoRound = 0;
+
+// v0.18：下のタブに件数を出す（0なら消す）
+function setBadge(name, count) {
+  const badge = document.getElementById(`tab-${name}-count`);
+  if (badge) badge.textContent = count ? String(count) : "";
+}
 async function showTodo(coming) {
   const round = ++todoRound;
   const tasks = []; // { level: 急ぎ度, text, href, action: { label, run } }
@@ -1086,7 +1093,7 @@ async function showTodo(coming) {
     tasks.push({
       group: "notify",
       text: `${person.name} さん`,
-      sub: `${dayLabel(lesson.date)}「${lesson.theme}」の確定を連絡`,
+      sub: `${dayLabel(lesson.date)} ${lesson.theme}`,
       href: `#customer-${person.customer_id}`,
       action: { label: "連絡した", run: () => save(`participants?id=eq.${person.id}`, "PATCH", { notified: true }) },
     });
@@ -1099,11 +1106,11 @@ async function showTodo(coming) {
     const when = dayLabel(lesson.date);
     const href = "#" + encodeURIComponent(lesson.theme);
     if (lesson.is_public === false) {
-      tasks.push({ group: "hidden", text: `${when}　${lesson.theme}`, sub: "公開する準備はできていますか", href });
+      tasks.push({ group: "hidden", text: lesson.theme, sub: `${when}・公開する準備はできていますか`, href });
     } else if (days <= 7) {
-      tasks.push({ group: "prep", text: `${when}　${lesson.theme}`, sub: `あと${days}日・参加${lesson.booked}名：準備と、参加者へのリマインド`, href });
+      tasks.push({ group: "prep", text: lesson.theme, sub: `${when}（あと${days}日）・参加${lesson.booked}名：準備とリマインド`, href });
     } else if (days <= 21 && left > 0) {
-      tasks.push({ group: "invite", text: `${when}　${lesson.theme}`, sub: `残席${left}名：LINEで案内を送りましょう`, href });
+      tasks.push({ group: "invite", text: lesson.theme, sub: `${when}・残席${left}名：LINEで案内を送りましょう`, href });
     }
   }
 
@@ -1143,6 +1150,7 @@ async function showTodo(coming) {
     }
   }
   if (round !== todoRound || !accessToken) return;
+  setBadge("todo", tasks.length);
 
   // 管理画面には件数のボタンだけ。押すと「やること」の画面に移る
   const open = document.createElement("a");
