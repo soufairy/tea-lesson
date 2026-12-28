@@ -187,7 +187,7 @@ async function showLessons() {
     const groups = byTheme(coming);
     past.hidden = !isAdmin || !done.length;
     pastList.replaceChildren(
-      ...(isAdmin ? [...byTheme(done)].map(([theme, dates]) => themeCard(theme, dates, people, true)) : [])
+      ...(isAdmin ? [...byTheme(done)].map(([theme, dates]) => pastItem(theme, dates, people)) : [])
     );
 
     const items = [];
@@ -213,6 +213,62 @@ async function showLessons() {
     list.textContent = "日程を読み込めませんでした。時間をおいて開き直してください";
     loaded = false;
   }
+}
+
+// v0.21：過去のレッスンは、お客様向けの「これまでのレッスン」と同じ見え方にする。
+// 「変更する」を押したときだけ、参加者や編集・削除などの操作を開く
+const pastOpen = new Set(); // 操作を開いているテーマ（保存して作り直しても開いたままにする）
+function pastItem(theme, dates, people) {
+  const item = document.createElement("li");
+  item.className = "past-item";
+  const card = document.createElement("div");
+  card.className = "archive-item";
+  if (dates[0].photo) {
+    const image = document.createElement("img");
+    image.src = dates[0].photo;
+    image.alt = "";
+    image.loading = "lazy";
+    card.append(image);
+  }
+  const text = document.createElement("div");
+  text.className = "archive-text";
+  const when = document.createElement("small");
+  when.textContent = [...dates].reverse().map((lesson) => dayLabel(lesson.date)).join("・");
+  const name = document.createElement("h3");
+  name.textContent = theme;
+  text.append(when, name);
+  if (dates[0].description) {
+    const desc = document.createElement("p");
+    desc.textContent = dates[0].description;
+    text.append(desc);
+  }
+  const people_ = (people ?? []).filter((person) => dates.some((lesson) => lesson.id === person.lesson_id) && person.status === "confirmed").length;
+  const count = document.createElement("small");
+  count.textContent = `参加 ${people_}名`;
+  text.append(count);
+  card.append(text);
+
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "past-edit";
+  const open = pastOpen.has(theme);
+  toggle.textContent = open ? "閉じる" : "変更する";
+  toggle.setAttribute("aria-expanded", String(open));
+  const tools = document.createElement("ul");
+  tools.className = "past-tools";
+  tools.hidden = !open;
+  if (open) tools.append(themeCard(theme, dates, people, true));
+  toggle.addEventListener("click", () => {
+    if (pastOpen.has(theme)) pastOpen.delete(theme);
+    else pastOpen.add(theme);
+    const now = pastOpen.has(theme);
+    toggle.textContent = now ? "閉じる" : "変更する";
+    toggle.setAttribute("aria-expanded", String(now));
+    tools.hidden = !now;
+    if (now && !tools.children.length) tools.append(themeCard(theme, dates, peopleNow, true));
+  });
+  item.append(card, toggle, tools);
+  return item;
 }
 
 // v0.9：同じテーマの予定をひとまとめにする（届いた順を保つ）

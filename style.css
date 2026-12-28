@@ -1090,3 +1090,13 @@ p.line-name { margin: -8px 0 0; font-size: 0.8125rem; }
 .photo-preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 12px; padding-top: 6px; }
 .photo-preview .thumb, .photo-preview .thumb img { width: 100%; }
 .photo-preview .thumb img { height: auto; aspect-ratio: 3 / 4; }
+
+/* v0.21：管理画面の過去のレッスンは、お客様向けと同じ見え方。「変更する」で操作を開く */
+#past-list { display: grid; gap: 12px; }
+.past-item { display: grid; gap: 8px; }
+#past-list .archive-item { box-shadow: none; border: 1px solid var(--line); }
+.past-edit { justify-self: end; min-height: 38px; padding: 0 16px; font-size: 0.8125rem; }
+.past-edit[aria-expanded="true"] { border-color: var(--cobalt); background: var(--sky); }
+.past-tools { list-style: none; margin: 0; padding: 0; }
+.past-tools .lesson { margin: 0; box-shadow: none; border: 1px dashed var(--line); }
+.past-tools .photo { display: none; }
