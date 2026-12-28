@@ -89,7 +89,7 @@ function themeCard(theme, dates) {
   item.append(join);
   // v0.22：キャンセルのご連絡（2週間前まで。それ以降はLINEで直接）
   const cancel = el("a", "cancel-link", "キャンセルのご連絡はこちら");
-  cancel.href = `cancel.html?theme=${encodeURIComponent(theme)}`;
+  cancel.href = "cancel.html";
   item.append(cancel);
   return item;
 }

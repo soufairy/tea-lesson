@@ -7,26 +7,37 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&family=Shippori+Mincho:wght@500;600&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
-<link rel="stylesheet" href="style.css?v=0.22">
+<link rel="stylesheet" href="style.css?v=0.22.1">
 </head>
 <body class="public">
 <header class="site-header">
   <a class="brand" href="./">Mallow Garden<small>Tea &amp; Flower Salon</small></a>
 </header>
-<header class="top"><h1>キャンセルのご連絡</h1><p id="theme-name" class="theme-name" hidden></p><p>キャンセル料はかかりません。<br>このページからは、開催日の<strong>2週間前まで</strong>受け付けます。</p></header>
+<header class="top"><h1>キャンセルのご連絡</h1><p>キャンセル料はかかりません。<br>このページからは、開催日の<strong>2週間前まで</strong>受け付けます。</p></header>
 <p class="notice-box">開催日まで2週間を切ったレッスンのキャンセルは、お手数ですが<strong>LINEで直接</strong>ご連絡ください。</p>
-<form id="cancel" class="sheet" novalidate>
+<!-- 1. ご自分の予約を探す -->
+<form id="search" class="sheet" novalidate>
+  <h2 class="sheet-title">ご予約を探す</h2>
+  <p class="hint">お申し込みのときの「お名前」と「LINEの表示名」の両方を入れてください。両方が一致したご予約だけが表示されます。</p>
+  <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="例：山田 花子"></label></p>
+  <p><label>LINEの表示名<input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
+  <p class="field-error" id="search-error" aria-live="polite"></p>
+  <button id="find">ご予約を探す</button>
+</form>
+
+<!-- 2. キャンセルするレッスンを選ぶ（複数可） -->
+<form id="cancel" class="sheet" novalidate hidden>
   <fieldset class="choices">
-    <legend>キャンセルするレッスン</legend>
-    <div id="dates"><p class="hint">読み込み中…</p></div>
+    <legend>キャンセルするレッスン（複数選べます）</legend>
+    <div id="dates"></div>
     <p class="field-error" id="dates-error" aria-live="polite"></p>
   </fieldset>
-  <p><label>お名前<input id="name" maxlength="40" autocomplete="name" placeholder="お申し込みのときのお名前" aria-describedby="name-error"></label></p>
-  <p class="field-error" id="name-error" aria-live="polite"></p>
-  <p><label><span>LINEの表示名<span class="optional">お名前と違う場合</span></span><input id="line-name" maxlength="40" autocomplete="nickname" placeholder="LINEでのお名前"></label></p>
   <p><label><span>ひとこと<span class="optional">任意</span></span><input id="note" maxlength="100" placeholder="ご都合が合わなくなったため、など"></label></p>
   <p class="hint">お名前・LINEの表示名・ひとことは、キャンセルの受付だけに使います。</p>
-  <button id="next">入力内容を確認する</button>
+  <div class="dialog-actions">
+    <button id="research" type="button">探し直す</button>
+    <button id="next">入力内容を確認する</button>
+  </div>
 </form>
 
 <!-- 送信前の確認 -->
@@ -60,11 +71,6 @@
 const URL_BASE = "https://rvrlmehifqgyafqtsduq.supabase.co/rest/v1/";
 const KEY = "sb_publishable_sUZvDJCEqzlZv1v33sBxmQ_ZFwBzXIC";
 const $ = (id) => document.getElementById(id);
-const theme = new URLSearchParams(location.search).get("theme");
-if (theme) {
-  $("theme-name").textContent = theme;
-  $("theme-name").hidden = false;
-}
 const dayLabel = (text) => {
   const [y, m, d] = text.split("-").map(Number);
   return `${m}月${d}日（${"日月火水木金土"[new Date(y, m - 1, d).getDay()]}）`;
@@ -75,91 +81,107 @@ function limitDate() {
   d.setDate(d.getDate() + 14);
   return d.toLocaleDateString("sv-SE");
 }
-let lessons = [];
-const picked = () => lessons.find((l) => String(l.id) === document.querySelector('#dates input:checked')?.value);
+let found = [];
+const picked = () => [...document.querySelectorAll("#dates input:checked")].map((box) => found.find((b) => String(b.lesson_id) === box.value));
+const show = (id) => ["search", "cancel", "confirm"].forEach((name) => ($(name).hidden = name !== id));
 
-async function load() {
+// 1. お名前とLINEの表示名の両方が一致した予約を探す
+$("search").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = $("name").value.trim();
+  const line = $("line-name").value.trim();
+  if (!name || !line) return ($("search-error").textContent = "お名前とLINEの表示名の両方を入れてください");
+  $("search-error").textContent = "";
+  $("find").disabled = true;
+  $("result").textContent = "";
   try {
-    const today = new Date().toLocaleDateString("sv-SE");
-    const res = await fetch(`${URL_BASE}lessons?select=id,date,themes(name)&date=gte.${today}&order=date`, { headers: { apikey: KEY } });
-    if (!res.ok) throw new Error(res.status);
-    lessons = (await res.json()).map((l) => ({ ...l, theme: l.themes?.name ?? "" })).filter((l) => !theme || l.theme === theme);
-    const limit = limitDate();
-    const rows = lessons.map((l) => {
-      const late = l.date < limit;
-      const label = document.createElement("label");
-      label.className = "check date-choice" + (late ? " full" : "");
-      const box = document.createElement("input");
-      box.type = "radio";
-      box.name = "lesson";
-      box.value = l.id;
-      box.disabled = late;
-      box.addEventListener("change", () => ($("dates-error").textContent = ""));
-      const text = document.createElement("span");
-      text.textContent = `${dayLabel(l.date)}${theme ? "" : "　" + l.theme}`;
-      const small = document.createElement("small");
-      small.textContent = late ? "LINEでご連絡ください" : "";
-      label.append(box, text, small);
-      return label;
+    const res = await fetch(`${URL_BASE}rpc/find_bookings`, {
+      method: "POST",
+      headers: { apikey: KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_name: name, p_line: line }),
     });
-    $("dates").replaceChildren(...rows);
-    if (!lessons.length) $("dates").textContent = "これからのレッスンはありません";
-    $("next").disabled = !lessons.some((l) => l.date >= limit);
+    if (!res.ok) throw new Error(await res.text());
+    found = await res.json();
   } catch (error) {
     console.error(error);
-    $("dates").textContent = "日程を読み込めませんでした。時間をおいて開き直してください";
+    $("search-error").textContent = "探せませんでした。時間をおいて、もう一度お試しください";
+    $("find").disabled = false;
+    return;
   }
-}
-$("name").addEventListener("input", () => ($("name-error").textContent = ""));
+  $("find").disabled = false;
+  if (!found.length) {
+    $("search-error").textContent = "ご予約が見つかりませんでした。お申し込みのときのお名前とLINEの表示名をお確かめいただくか、LINEで直接ご連絡ください";
+    return;
+  }
+  // 2. 見つかった予約を選べるようにする（2週間を切った日は選べない）
+  const limit = limitDate();
+  $("dates").replaceChildren(...found.map((b) => {
+    const late = b.date < limit;
+    const label = document.createElement("label");
+    label.className = "check date-choice" + (late ? " full" : "");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = b.lesson_id;
+    box.disabled = late;
+    box.addEventListener("change", () => ($("dates-error").textContent = ""));
+    const text = document.createElement("span");
+    text.textContent = `${dayLabel(b.date)}　${b.theme}`;
+    const small = document.createElement("small");
+    small.textContent = late ? "LINEでご連絡ください" : "";
+    label.append(box, text, small);
+    return label;
+  }));
+  $("next").disabled = !found.some((b) => b.date >= limit);
+  show("cancel");
+});
+$("research").addEventListener("click", () => show("search"));
 
-// 入力のチェック → 確認画面へ
+// 確認画面へ
 $("cancel").addEventListener("submit", (event) => {
   event.preventDefault();
-  let ok = true;
-  if (!picked()) { $("dates-error").textContent = "キャンセルするレッスンを選んでください"; ok = false; }
-  const name = $("name").value.trim();
-  if (!name) { $("name-error").textContent = "お名前を入力してください"; ok = false; }
-  if (!ok) return;
+  if (!picked().length) return ($("dates-error").textContent = "キャンセルするレッスンを選んでください");
   const rows = [
-    ["レッスン", `${dayLabel(picked().date)}　${picked().theme}`],
-    ["お名前", name],
-    ...($("line-name").value.trim() ? [["LINEの表示名", $("line-name").value.trim()]] : []),
+    ["レッスン", picked().map((b) => `${dayLabel(b.date)} ${b.theme}`).join("\n")],
+    ["お名前", $("name").value.trim()],
+    ["LINEの表示名", $("line-name").value.trim()],
     ["ひとこと", $("note").value.trim() || "なし"],
   ];
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => {
     const dt = document.createElement("dt"); dt.textContent = k;
     const dd = document.createElement("dd"); dd.textContent = v;
+    dd.style.whiteSpace = "pre-line";
     return [dt, dd];
   }));
-  $("cancel").hidden = true;
-  $("confirm").hidden = false;
-  $("result").textContent = "";
+  show("confirm");
   scrollTo(0, 0);
 });
-$("back").addEventListener("click", () => { $("confirm").hidden = true; $("cancel").hidden = false; });
+$("back").addEventListener("click", () => show("cancel"));
 
+// 送信（選んだレッスンの分だけ、キャンセルの連絡を送る）
 $("send").addEventListener("click", async () => {
   $("send").disabled = true;
+  const body = picked().map((b) => ({
+    lesson_id: b.lesson_id, name: $("name").value.trim(),
+    line_name: $("line-name").value.trim(), note: $("note").value.trim(),
+  }));
   try {
     const res = await fetch(`${URL_BASE}cancel_requests`, {
       method: "POST",
       headers: { apikey: KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
-      body: JSON.stringify({ lesson_id: picked().id, name: $("name").value.trim(),
-        line_name: $("line-name").value.trim(), note: $("note").value.trim() }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(await res.text());
+    $("search").reset();
     $("cancel").reset();
-    $("result").textContent = "キャンセルのご連絡を受け付けました。受付が済んだらLINEでお知らせします。";
+    show("search");
+    $("result").textContent = `キャンセルのご連絡（${body.length}件）を受け付けました。受付が済んだらLINEでお知らせします。`;
   } catch (error) {
     console.error(error);
+    show("cancel");
     $("result").textContent = "送信できませんでした。開催日まで2週間を切った可能性があります。LINEで直接ご連絡ください";
   }
-  $("confirm").hidden = true;
-  $("cancel").hidden = false;
   $("send").disabled = false;
-  await load();
 });
-load();
 </script>
 </body>
 </html>
