@@ -51,20 +51,18 @@ async function showCustomers() {
   customerBox.hidden = false;
 }
 
-// v0.18：絞り込み・並べ替えと、ひと目で分かる数字
+// v0.18.1：お母さんが一覧を開く場面に合わせて、絞り込みは3つだけにする
+//   全員        … LINEで連絡が来た方を探す
+//   久しぶりの方 … お誘いを送る相手を探す（最後の参加から半年以上、次の予約なし）
+//   はじめての方 … 1回来てくださった方へのフォロー（参加1回、次の予約なし）
 const CUSTOMER_FILTERS = {
-  all: "全員",
-  upcoming: "予定あり",
-  repeat: "2回以上",
-  first: "1回だけ",
-  away: "半年以上お休み",
-  none: "参加なし",
+  all: { label: "全員", hint: "お名前で探せます。次の予約がある方には印が付きます" },
+  away: { label: "久しぶりの方", hint: "最後の参加から半年以上たち、次の予約がない方です。お誘いのLINEを送るときに" },
+  first: { label: "はじめての方", hint: "1回参加して、次の予約がまだない方です。次回のご案内を送るときに" },
 };
-const CUSTOMER_SORTS = { recent: "最近の参加順", count: "参加回数の多い順", name: "名前順" };
 let customerFilter = "all";
-let customerSort = "recent";
 
-// "2026-06-28" のような、今日から何日前かの日付
+// 今日から days 日前の日付（"2026-06-28" の形）
 function daysAgo(days) {
   const d = new Date();
   d.setDate(d.getDate() - days);
@@ -74,102 +72,70 @@ function daysAgo(days) {
 function customerFacts(customer, history) {
   const visits = (history.get(customer.id) ?? []).filter((visit) => visit.status === "confirmed");
   const done = visits.filter((visit) => visit.lesson.date < today()); // 新しい順
-  const next = visits.filter((visit) => visit.lesson.date >= today()).at(-1); // いちばん近い予定
+  const next = visits.filter((visit) => visit.lesson.date >= today()).at(-1); // いちばん近い予約
   return { customer, done, next, last: done[0]?.lesson.date ?? "" };
 }
 
-function matchesFilter(facts) {
-  const half = daysAgo(182);
-  switch (customerFilter) {
-    case "upcoming": return !!facts.next;
-    case "repeat": return facts.done.length >= 2;
-    case "first": return facts.done.length === 1;
-    case "away": return facts.done.length > 0 && !facts.next && facts.last < half;
-    case "none": return facts.done.length === 0 && !facts.next;
-    default: return true;
-  }
+function matchesFilter(facts, key = customerFilter) {
+  if (key === "away") return facts.done.length > 0 && !facts.next && facts.last < daysAgo(182);
+  if (key === "first") return facts.done.length === 1 && !facts.next;
+  return true;
 }
 
 function renderCustomerList(history) {
   const all = customersNow.map((customer) => customerFacts(customer, history));
 
-  // ひと目で分かる数字
-  const visited = all.filter((f) => f.done.length > 0);
-  const repeaters = visited.filter((f) => f.done.length >= 2);
-  const stats = node("div", "stats");
-  for (const [label, value, note] of [
-    ["お客様", `${all.length}名`, ""],
-    ["予定あり", `${all.filter((f) => f.next).length}名`, ""],
-    ["リピート率", visited.length ? `${Math.round((repeaters.length / visited.length) * 100)}%` : "—", "参加した方のうち2回以上"],
-    ["平均の参加", visited.length ? `${(visited.reduce((n, f) => n + f.done.length, 0) / visited.length).toFixed(1)}回` : "—", "参加した方の平均"],
-  ]) {
-    const tile = node("div", "stat");
-    tile.append(node("small", "", label), node("strong", "", value));
-    if (note) tile.append(node("span", "", note));
-    stats.append(tile);
-  }
-
   const search = node("input", "customer-search");
   search.type = "search";
   search.placeholder = "お名前・メモで探す";
   search.value = customerSearch;
-
-  // 絞り込み（押して切り替える札）と並べ替え
   const chips = node("div", "chips");
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", "絞り込み");
-  const sort = node("select", "customer-sort");
-  sort.setAttribute("aria-label", "並べ替え");
-  for (const [key, label] of Object.entries(CUSTOMER_SORTS)) sort.append(new Option(label, key, false, key === customerSort));
-
-  const count = node("p", "hint");
+  const hint = node("p", "filter-hint");
   const list = node("ul", "customer-list");
 
   const draw = () => {
     customerSearch = search.value.trim();
-    customerSort = sort.value;
-    chips.replaceChildren(...Object.entries(CUSTOMER_FILTERS).map(([key, label]) => {
-      const n = all.filter((f) => { const keep = customerFilter; customerFilter = key; const ok = matchesFilter(f); customerFilter = keep; return ok; }).length;
-      const chip = node("button", key === customerFilter ? "chip on" : "chip", `${label} ${n}`);
+    chips.replaceChildren(...Object.entries(CUSTOMER_FILTERS).map(([key, filter]) => {
+      const n = all.filter((f) => matchesFilter(f, key)).length;
+      const chip = node("button", key === customerFilter ? "chip on" : "chip", `${filter.label} ${n}`);
       chip.type = "button";
       chip.setAttribute("aria-pressed", String(key === customerFilter));
       chip.addEventListener("click", () => { customerFilter = key; draw(); });
       return chip;
     }));
+    hint.textContent = CUSTOMER_FILTERS[customerFilter].hint;
 
+    // 最近来てくださった順。まだ参加のない方は名前順で最後に
     const shown = all
       .filter((f) => matchesFilter(f))
       .filter((f) => !customerSearch || f.customer.name.includes(customerSearch) || (f.customer.memo ?? "").includes(customerSearch))
-      .sort((a, b) =>
-        customerSort === "count" ? b.done.length - a.done.length || b.last.localeCompare(a.last)
-        : customerSort === "name" ? a.customer.name.localeCompare(b.customer.name, "ja")
-        : b.last.localeCompare(a.last) || a.customer.name.localeCompare(b.customer.name, "ja"));
-    count.textContent = `${shown.length}名を表示`;
+      .sort((a, b) => b.last.localeCompare(a.last) || a.customer.name.localeCompare(b.customer.name, "ja"));
 
     list.replaceChildren(...shown.map(({ customer, done, next }) => {
       const item = node("li");
       const link = node("a", "customer-row");
       link.href = `#customer-${customer.id}`;
-      link.append(node("strong", "", customer.name));
-      const facts = [`参加 ${done.length}回`];
-      if (done[0]) facts.push(`前回 ${dayLabel(done[0].lesson.date)}`);
-      if (next) facts.push(`次回 ${dayLabel(next.lesson.date)}`);
-      link.append(node("small", "", facts.join("・")));
+      const top = node("span", "customer-top");
+      top.append(node("strong", "", customer.name));
+      if (next) top.append(node("span", "next-badge", `次回 ${dayLabel(next.lesson.date)}`));
+      link.append(top);
+      link.append(node("small", "", done.length
+        ? `前回 ${dayLabel(done[0].lesson.date)}・これまで ${done.length}回`
+        : "まだ参加の記録はありません"));
       item.append(link);
       return item;
     }));
-    if (!shown.length) list.append(node("li", "hint", customersNow.length ? "条件に合うお客様はいません" : "まだお客様がいません。参加者を登録すると、ここに並びます"));
+    if (!shown.length) list.append(node("li", "hint", customersNow.length ? "当てはまる方はいません" : "まだお客様がいません。参加者を登録すると、ここに並びます"));
   };
   search.addEventListener("input", draw);
-  sort.addEventListener("change", draw);
   draw();
 
   const add = node("button", "", "＋ お客様を登録");
   add.type = "button";
   add.addEventListener("click", () => openCustomer(null));
-  const tools = node("div", "customer-tools");
-  tools.append(count, sort);
-  customerBox.replaceChildren(node("h2", "", "お客様一覧"), stats, search, chips, tools, list, add);
+  customerBox.replaceChildren(node("h2", "", `お客様一覧（${all.length}名）`), search, chips, hint, list, add);
 }
 
 function renderCustomerDetail(id, visits) {

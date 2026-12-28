@@ -965,3 +965,9 @@ body.admin .theme-menu { margin-top: 16px; }
 .customer-tools { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .customer-tools .hint { margin: 0; color: var(--stone); font-size: 0.8125rem; }
 .customer-sort { width: auto; min-height: 40px; padding: 6px 12px; font-size: 0.875rem; }
+
+/* v0.18.1：お客様一覧をシンプルに */
+.filter-hint { margin: -4px 0 0; color: var(--stone); font-size: 0.8125rem; line-height: 1.6; }
+.customer-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.next-badge { padding: 1px 10px; border-radius: 999px; background: var(--sky); color: var(--cobalt); font-size: 0.75rem; font-weight: 700; }
+.customer-row::after { content: none; }
