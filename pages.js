@@ -70,7 +70,20 @@ function showPage() {
     state.className = !open ? "state full" : rows.some((row) => !row.full && row.left <= 2) ? "state few" : "state open";
     state.textContent = !open ? "満席" : state.className.includes("few") ? "残りわずか" : "受付中";
     label.append(state);
-    text.append(label, mini);
+    // v0.19.1：料金と時間（日程によって違うときは「〜」）
+    const fees = [...new Set([...item.querySelectorAll(".meta, .each")]
+      .flatMap((node) => [...node.textContent.matchAll(/([\d,]+)円/g)].map((m) => Number(m[1].replace(/,/g, "")))))];
+    const times = [...new Set([...item.querySelectorAll(".meta, .each")]
+      .flatMap((node) => node.textContent.match(/\d{1,2}:\d{2}〜\d{1,2}:\d{2}/g) ?? []))];
+    const price = document.createElement("span");
+    price.className = "price";
+    if (fees.length) {
+      const fee = document.createElement("strong");
+      fee.textContent = `${Math.min(...fees).toLocaleString()}円${fees.length > 1 ? "〜" : ""}`;
+      price.append(fee);
+    }
+    if (times.length === 1) price.append(`　${times[0]}`);
+    text.append(label, price, mini);
     card.append(text);
     return card;
   }));
