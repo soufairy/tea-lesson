@@ -175,7 +175,7 @@ async function showLessons() {
     peopleNow = people;
 
     adminBar.hidden = !isAdmin;
-    notice.hidden = !isAdmin;
+    notice.hidden = true; // v0.17.1：LINE用の案内文はいったん非表示（READMEの「今後の予定」に記載）
     sales.hidden = !isAdmin;
     todo.hidden = !isAdmin;
     if (isAdmin) showSales(lessons);
@@ -826,29 +826,118 @@ async function uploadPhoto(file, dates) {
 }
 
 // ===== 売上見込み（v0.7）とCSV（v0.10） =====
-function showSales(lessons) {
-  const months = {};
-  for (const lesson of lessons) {
-    const month = lesson.date.slice(0, 7); // "2027-02-13" → "2027-02"
-    months[month] ??= { people: 0, yen: 0 };
-    months[month].people += lesson.booked;
-    months[month].yen += lesson.fee * lesson.booked;
+// v0.17.1：管理画面には入口のボタンだけ。「#sales」で月の一覧、「#sales-2027-02」でその月の明細
+function salesMonths(lessons) {
+  const months = new Map();
+  for (const lesson of [...lessons].sort((a, b) => a.date.localeCompare(b.date))) {
+    const key = lesson.date.slice(0, 7); // "2027-02-13" → "2027-02"
+    if (!months.has(key)) months.set(key, { people: 0, yen: 0, lessons: [] });
+    const month = months.get(key);
+    month.people += lesson.booked;
+    month.yen += lesson.fee * lesson.booked;
+    month.lessons.push(lesson);
   }
-  const title = document.createElement("h2");
-  title.textContent = "月ごとの売上見込み";
-  sales.replaceChildren(title);
-  for (const [month, total] of Object.entries(months)) {
-    const [year, m] = month.split("-");
-    const row = document.createElement("p");
-    row.textContent = `${year}年${Number(m)}月　申込${total.people}名　${total.yen.toLocaleString()}円`;
-    sales.append(row);
-  }
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "CSVをダウンロード";
-  button.addEventListener("click", () => downloadCsv(lessons));
-  sales.append(button);
+  return months;
 }
+
+function monthName(key) {
+  const [year, month] = key.split("-");
+  return `${year}年${Number(month)}月`;
+}
+
+function showSales(lessons) {
+  const months = salesMonths(lessons);
+  const thisMonth = today().slice(0, 7);
+  let hash = "";
+  try {
+    hash = decodeURIComponent(location.hash.slice(1));
+  } catch {}
+  const pick = hash.match(/^sales-(\d{4}-\d{2})$/)?.[1];
+
+  // 管理画面の入口：今月と来月の見込みだけを添える
+  const open = document.createElement("a");
+  open.className = "sales-open";
+  open.href = "#sales";
+  const label = document.createElement("span");
+  label.textContent = "売上見込み";
+  const now = months.get(thisMonth);
+  const small = document.createElement("small");
+  small.textContent = now ? `今月 ${now.yen.toLocaleString()}円（${now.people}名）` : "今月の予定はありません";
+  label.append(small);
+  open.append(label);
+
+  const view = document.createElement("div");
+  view.className = "sales-view";
+  if (pick && months.has(pick)) {
+    // その月の明細
+    const month = months.get(pick);
+    const back = document.createElement("a");
+    back.className = "back-list";
+    back.href = "#sales";
+    back.textContent = "← 月の一覧へ";
+    const title = document.createElement("h2");
+    title.textContent = `${monthName(pick)}の売上見込み`;
+    const total = document.createElement("p");
+    total.className = "sales-total";
+    total.innerHTML = "";
+    total.append(`申込 ${month.people}名・`, Object.assign(document.createElement("strong"), { textContent: `${month.yen.toLocaleString()}円` }));
+    const list = document.createElement("ul");
+    list.className = "sales-detail";
+    for (const lesson of month.lessons) {
+      const row = document.createElement("li");
+      const name = document.createElement("a");
+      name.href = "#" + encodeURIComponent(lesson.theme);
+      name.append(dayLabel(lesson.date), document.createElement("br"), lesson.theme);
+      const nums = document.createElement("span");
+      nums.className = "nums";
+      nums.textContent = `${lesson.booked}/${lesson.capacity}名 × ${lesson.fee.toLocaleString()}円`;
+      const yen = document.createElement("strong");
+      yen.textContent = `${(lesson.booked * lesson.fee).toLocaleString()}円`;
+      row.append(name, nums, yen);
+      list.append(row);
+    }
+    const csv = document.createElement("button");
+    csv.type = "button";
+    csv.textContent = `${monthName(pick)}のCSVをダウンロード`;
+    csv.addEventListener("click", () => downloadCsv(month.lessons, pick));
+    view.append(back, title, total, list, csv);
+  } else {
+    // 月の一覧（押すと明細へ）
+    const title = document.createElement("h2");
+    title.textContent = "月ごとの売上見込み";
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.textContent = "申込数 × 料金で計算しています。月を押すと、レッスンごとの明細が見られます。";
+    const list = document.createElement("ul");
+    list.className = "sales-months";
+    for (const [key, month] of months) {
+      const row = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = `#sales-${key}`;
+      const name = document.createElement("span");
+      name.textContent = monthName(key);
+      if (key < thisMonth) name.append(Object.assign(document.createElement("small"), { textContent: "終了" }));
+      if (key === thisMonth) name.append(Object.assign(document.createElement("small"), { className: "now", textContent: "今月" }));
+      const people = document.createElement("span");
+      people.className = "nums";
+      people.textContent = `${month.lessons.length}回・${month.people}名`;
+      const yen = document.createElement("strong");
+      yen.textContent = `${month.yen.toLocaleString()}円`;
+      link.append(name, people, yen);
+      row.append(link);
+      list.append(row);
+    }
+    const csv = document.createElement("button");
+    csv.type = "button";
+    csv.textContent = "すべての月のCSVをダウンロード";
+    csv.addEventListener("click", () => downloadCsv(lessons));
+    view.append(title, note, list, csv);
+  }
+  sales.replaceChildren(open, view);
+}
+addEventListener("hashchange", () => {
+  if (accessToken && loaded) showSales(lessonsNow);
+});
 
 // 売上見込みをCSV（Excelで開ける表）にして、ファイルとして渡す
 function downloadCsv(lessons, label = today()) {
@@ -964,6 +1053,16 @@ function lastMonth() {
   return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, label: `${d.getMonth() + 1}月` };
 }
 
+const TODO_GROUPS = {
+  request: { title: "参加希望", level: 0 },
+  notify: { title: "確定の連絡", level: 0 },
+  prep: { title: "もうすぐのレッスン", level: 1 },
+  hidden: { title: "非表示のままの予定", level: 1 },
+  report: { title: "月はじめの確認", level: 1 },
+  invite: { title: "残席の案内", level: 2 },
+  photo: { title: "写真がまだないテーマ", level: 3 },
+};
+
 let todoRound = 0;
 async function showTodo(coming) {
   const round = ++todoRound;
@@ -974,7 +1073,7 @@ async function showTodo(coming) {
     const res = await api("/rest/v1/reservations?select=*");
     if (res.ok) {
       const count = new Set((await res.json()).map((row) => row.request_id ?? row.id)).size;
-      if (count) tasks.push({ level: 0, text: `参加希望が${count}件届いています。確定か見送りを選んで、LINEで返事をしましょう`, href: "#" });
+      if (count) tasks.push({ group: "request", text: `${count}件の参加希望`, sub: "確定か見送りを選んで、LINEで返事をしましょう", href: "#" });
     }
   } catch (error) {
     console.error(error);
@@ -985,8 +1084,9 @@ async function showTodo(coming) {
     const lesson = coming.find((item) => item.id === person.lesson_id);
     if (!lesson || person.status !== "confirmed" || person.notified !== false || !person.customer_id) continue;
     tasks.push({
-      level: 0,
-      text: `${person.name} さんに、${dayLabel(lesson.date)}「${lesson.theme}」の確定の連絡`,
+      group: "notify",
+      text: `${person.name} さん`,
+      sub: `${dayLabel(lesson.date)}「${lesson.theme}」の確定を連絡`,
       href: `#customer-${person.customer_id}`,
       action: { label: "連絡した", run: () => save(`participants?id=eq.${person.id}`, "PATCH", { notified: true }) },
     });
@@ -999,11 +1099,11 @@ async function showTodo(coming) {
     const when = dayLabel(lesson.date);
     const href = "#" + encodeURIComponent(lesson.theme);
     if (lesson.is_public === false) {
-      tasks.push({ level: 1, text: `${when}「${lesson.theme}」は非表示のままです。公開する準備はできていますか`, href });
+      tasks.push({ group: "hidden", text: `${when}　${lesson.theme}`, sub: "公開する準備はできていますか", href });
     } else if (days <= 7) {
-      tasks.push({ level: 1, text: `あと${days}日：${when}「${lesson.theme}」（参加${lesson.booked}名）の準備と、参加者へのリマインド`, href });
+      tasks.push({ group: "prep", text: `${when}　${lesson.theme}`, sub: `あと${days}日・参加${lesson.booked}名：準備と、参加者へのリマインド`, href });
     } else if (days <= 21 && left > 0) {
-      tasks.push({ level: 2, text: `${when}「${lesson.theme}」に残席${left}名。LINEで案内を送りましょう`, href });
+      tasks.push({ group: "invite", text: `${when}　${lesson.theme}`, sub: `残席${left}名：LINEで案内を送りましょう`, href });
     }
   }
 
@@ -1018,8 +1118,9 @@ async function showTodo(coming) {
   const lastMonthLessons = lessonsNow.filter((lesson) => lesson.date.startsWith(month.key));
   if (new Date().getDate() <= 10 && !reported && lastMonthLessons.length) {
     tasks.push({
-      level: 1,
-      text: `先月（${month.label}）の売上を確認して、CSVを保存しましょう`,
+      group: "report",
+      text: `先月（${month.label}）の売上`,
+      sub: "確認して、CSVを保存しましょう",
       action: {
         label: "CSVを保存",
         run: () => {
@@ -1038,28 +1139,44 @@ async function showTodo(coming) {
   // 5. 写真がないテーマ
   for (const [theme, dates] of byTheme(coming)) {
     if (!dates.some((lesson) => lesson.photo)) {
-      tasks.push({ level: 3, text: `「${theme}」の写真がまだありません`, href: "#" + encodeURIComponent(theme) });
+      tasks.push({ group: "photo", text: theme, sub: "テーマの画面の「写真を選ぶ」から登録", href: "#" + encodeURIComponent(theme) });
     }
   }
   if (round !== todoRound || !accessToken) return;
 
   // 管理画面には件数のボタンだけ。押すと「やること」の画面に移る
   const open = document.createElement("a");
-  open.className = "todo-open" + (tasks.some((task) => task.level === 0) ? " urgent" : "");
+  open.className = "todo-open" + (tasks.some((task) => TODO_GROUPS[task.group].level === 0) ? " urgent" : "");
   open.href = "#todo";
   open.textContent = tasks.length ? `やること ${tasks.length}件` : "やることはありません";
   const title = document.createElement("h2");
   title.className = "todo-title";
   title.textContent = `やること ${tasks.length}件`;
-  const items = tasks
-    .sort((a, b) => a.level - b.level)
-    .map((task) => {
-      const item = document.createElement("div");
-      item.className = `task level${task.level}`;
-      const text = document.createElement(task.href ? "a" : "span");
+  // 種類ごとに、見出しと件数をつけてまとめる
+  const items = [];
+  for (const [key, group] of Object.entries(TODO_GROUPS)) {
+    const mine = tasks.filter((task) => task.group === key);
+    if (!mine.length) continue;
+    const box = document.createElement("section");
+    box.className = `task-group level${group.level}`;
+    const head = document.createElement("h3");
+    head.textContent = group.title;
+    const count = document.createElement("span");
+    count.className = "count";
+    count.textContent = mine.length;
+    head.append(count);
+    const rows = document.createElement("ul");
+    for (const task of mine) {
+      const row = document.createElement("li");
+      const main = document.createElement(task.href ? "a" : "div");
+      main.className = "task-row";
+      if (task.href) main.href = task.href;
+      const text = document.createElement("span");
+      text.className = "task-text";
       text.textContent = task.text;
-      if (task.href) text.href = task.href;
-      item.append(text);
+      if (task.sub) text.append(Object.assign(document.createElement("small"), { textContent: task.sub }));
+      main.append(text);
+      row.append(main);
       if (task.action) {
         const button = document.createElement("button");
         button.type = "button";
@@ -1068,10 +1185,13 @@ async function showTodo(coming) {
           button.disabled = true;
           task.action.run();
         });
-        item.append(button);
+        row.append(button);
       }
-      return item;
-    });
+      rows.append(row);
+    }
+    box.append(head, rows);
+    items.push(box);
+  }
   if (!items.length) {
     const none = document.createElement("p");
     none.className = "task none";

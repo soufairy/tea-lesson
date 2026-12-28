@@ -17,10 +17,13 @@ function showPage() {
   try { wanted = decodeURIComponent(location.hash.slice(1)); } catch {}
   const found = items.some((item) => name(item) === wanted);
   // v0.16：「#todo」はやることの画面。v0.17：「#customers」「#customer-番号」はお客様の画面
-  const view = wanted === "todo" ? "todo" : /^customers?(-\d+)?$/.test(wanted) ? "customers" : "";
+  const view = wanted === "todo" ? "todo"
+    : /^customers?(-\d+)?$/.test(wanted) ? "customers"
+    : /^sales(-\d{4}-\d{2})?$/.test(wanted) ? "sales" : "";
   const todoView = view !== ""; // 下の処理では「特別な画面」として同じに扱う
   document.body.classList.toggle("view-todo", view === "todo");
   document.body.classList.toggle("view-customers", view === "customers");
+  document.body.classList.toggle("view-sales", view === "sales");
   document.body.classList.toggle("view-theme", found); // テーマの画面では、管理の欄を隠す
 
   menu.replaceChildren(...items.map((item) => {
@@ -56,7 +59,7 @@ function showPage() {
   back.hidden = !found && !todoView;
   back.textContent = todoView ? "← 管理画面へ" : "← テーマの一覧へ";
   // 戻るリンクは、いま見ている画面の上に置く
-  const todoBox = document.getElementById(view === "customers" ? "customers" : "todo");
+  const todoBox = document.getElementById({ customers: "customers", sales: "sales" }[view] ?? "todo");
   if (todoView && todoBox) todoBox.before(back);
   else if (back.nextElementSibling !== lessonList) lessonList.before(back);
   // 読み込み中などの文章は、そのまま見せる
