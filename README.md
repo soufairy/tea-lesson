@@ -133,20 +133,12 @@ theme_photos * ─── 1 themes 1 ─── * lessons 1 ─── * participan
 ## 導入手順
 
 1. Supabaseでプロジェクトを作り、SQL Editorで次の順に実行する
-   1. `supabase-setup.sql`（予定、参加者、管理者、写真）
-   2. `reserve.sql`（参加希望）
-   3. `visibility.sql`（表示・非表示）
-   4. `v016.sql`（説明文、複数日の参加希望）
-   5. `v017.sql`（テーマ、顧客マスタ、参加の作り直し。今あるデータは移し替えて残す）
-   6. 画面を公開して動作を確かめてから、`v017-cleanup.sql`（古い列の片付け）
-   7. `v019.sql`（レッスンの詳細、複数の写真）と `v019-done.sql`（済んだ記録）
-   8. `v020.sql`（LINEの表示名）
-   9. `v022.sql`（キャンセルの連絡）と `v023-find.sql`（ご予約の照らし合わせ）
-   10. `v024.sql`（専用リンク、ご案内、まとめ入力）。画面を公開したあとに `v024-close.sql`（お名前だけの予約検索を止める）
-   11. `v025.sql`（お客様が自分で登録するマイページ）。画面を公開したあとに `v025-close.sql`
-   12. `v027.sql`（どこで知ったか・ご紹介者）。画面を公開したあとに `v027-close.sql`
-   13. `v028.sql`（料金をテーマで1つに）
-   14. `v029.sql`（一斉募集と追加募集）
+   1. `db/01_tables.sql`（表と、入れてよい値の決まり）
+   2. `db/02_functions.sql`（業務の決まり）
+   3. `db/03_triggers.sql`（自動で動かす設定）
+   4. `db/04_policies.sql`（誰に何を見せてよいか）
+   - 写真の保管場所として、Storageに公開バケット `lesson-photos` を作っておく
+   - SQLの書き方は、[フューチャーのSQLコーディング規約（PostgreSQL）](https://future-architect.github.io/coding-standards)に寄せている（予約語は小文字、字下げはタブ、カンマと `and` は行の頭）
 2. Authenticationで管理者のユーザーを作成し、新規登録をオフにする
 3. 管理者のIDを `admins` テーブルに登録する
 4. 画面のファイルをGitHubのリポジトリに置き、GitHub Pagesを有効にする
